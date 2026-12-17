@@ -1,0 +1,3775 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Kako rade alati za preporučivanje glazbe?</title>
+
+    <link rel="stylesheet" href="style.css">
+
+    <!-- MathJax za prikaz matematičkih formula -->
+    <script defer
+        src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js">
+    </script>
+</head>
+
+<body>
+
+    <header>
+        <p class="subtitle">Računarski seminar | PMF-MO</p>
+
+        <h1>Kako rade alati za preporučivanje glazbe?</h1>
+
+        <p class="author">Matija Petrović</p>
+    </header>
+
+    <div class="container">
+
+        <aside class="sidebar">
+            <nav aria-label="Sadržaj seminara">
+                <h2>Sadržaj</h2>
+
+                <a href="#uvod">1. Uvod</a>
+                <a href="#podaci">2. Prikaz glazbe i korisničkih preferencija</a>
+                <a href="#popularnost">3. Preporučivanje prema popularnosti</a>
+                <a href="#sadrzaj">4. Preporučivanje na temelju sadržaja</a>
+                <a href="#suradnicko">5. Suradničko filtriranje</a>
+                <a href="#faktorizacija">6. Faktorizacija matrica</a>
+                <a href="#hibridni">7. Hibridni sustavi</a>
+                <a href="#implementacija">8. Implementacija i vrednovanje</a>
+                <a href="#ogranicenja">9. Ograničenja sustava</a>
+                <a href="#zakljucak">10. Zaključak</a>
+                <a href="#zadaci">11. Zadaci za slušatelje</a>
+                <a href="#literatura">12. Literatura</a>
+
+            </nav>
+        </aside>
+
+        <main>
+
+            <!-- 1. Uvod -->
+
+<section id="uvod">
+    <h2>1. Uvod</h2>
+
+    <p>
+        Zamislimo da smo otvorili Spotify kako bismo poslušali jednu
+        omiljenu pjesmu. Nakon što ona završi, automatski se pokreće
+        sljedeća, nama potpuno nepoznata pjesma. Svidi nam se pa je
+        dodamo na svoj popis za reprodukciju. Vjerojatno se svatko
+        od nas barem jednom našao u sličnoj situaciji, a da se pritom
+        nije zapitao kako je platforma među milijunima dostupnih
+        pjesama odabrala baš tu.
+    </p>
+
+    <p>
+        Iza takvih preporuka nalaze se
+        <strong>sustavi za preporučivanje</strong>
+        (engl. <i>recommender systems</i>), čija je zadaća izdvojiti
+        sadržaj koji bi određenom korisniku mogao biti zanimljiv.
+        Iako se danas s njima susrećemo gotovo svakodnevno, ideja
+        preporučivanja glazbe pomoću računala nije nova. Još su
+        1995. godine Shardanand i Maes predstavili sustav Ringo,
+        koji je preporučivao glazbu na temelju sličnosti glazbenog
+        ukusa korisnika <a href="#ref-ringo">[2]</a>.
+    </p>
+
+<p>
+    Potreba za sustavima za preporučivanje proizlazi
+    iz velike količine dostupnog sadržaja. Budući da
+    korisnik ne može samostalno pregledati milijune
+    dostupnih pjesama, takvi mu sustavi olakšavaju
+    pronalaženje zanimljive glazbe. Za razliku od
+    klasičnog pretraživanja, preporučivanje omogućuje
+    otkrivanje sadržaja za koji korisnik možda nije
+    ni znao da postoji.
+</p>
+
+    <p>
+        Glazbeni je ukus, međutim, teško matematički opisati.
+        Dvije osobe mogu slušati iste izvođače, a imati potpuno
+        različite omiljene pjesme. Isto tako, dvije pjesme mogu
+        pripadati različitim žanrovima, a ipak se svidjeti istom
+        korisniku. Zbog toga ne postoji samo jedan način
+        preporučivanja glazbe. Za stvaranje preporuka možemo 
+        koristiti različite izvore podataka. 
+        Primjerice, možemo promatrati značajke samih pjesama, 
+        prethodne navike slušanja pojedinog korisnika ili ponašanje 
+        drugih korisnika sličnog glazbenog ukusa
+        <a href="#ref-schedl">[1]</a>.
+    </p>
+
+<p>
+    Problem preporučivanja možemo formulirati i
+    matematički. Neka je \(U\) skup korisnika, a
+    \(I\) skup dostupnih pjesama. Jedan od načina
+    stvaranja preporuka jest definiranje funkcije
+</p>
+
+\[
+    s:U\times I\longrightarrow\mathbb{R},
+\]
+
+<p>
+    koja svakom paru korisnika i pjesme pridružuje
+    ocjenu prikladnosti pjesme za tog korisnika.
+    Na temelju dobivenih ocjena pjesme možemo
+    rangirati i korisniku preporučiti najbolje
+    rangirane pjesme.
+</p>
+
+<p>
+    Različiti algoritmi za preporučivanje razlikuju
+    se prema podacima koje koriste i načinu na koji
+    određuju navedene ocjene. Dobivena ocjena pritom
+    ne mora predstavljati vjerojatnost da će se
+    pjesma korisniku svidjeti.
+</p>
+
+    <p>
+        U ovom seminaru pokušat ćemo razumjeti kako od tih podataka
+        nastaje preporuka. Krenut ćemo od jednostavnijih metoda,
+        poput preporučivanja popularnih pjesama, a zatim ćemo
+        istražiti kako pomoću matematičkih mjera sličnosti možemo
+        stvarati personalizirane preporuke. Neke od opisanih
+        algoritama implementirat ćemo u programskom jeziku Python
+        i na konkretnim primjerima pokazati njihove prednosti
+        i nedostatke.
+    </p>
+</section>
+
+<!-- 2. Prikaz glazbe i korisničkih preferencija -->
+
+
+<section id="podaci">
+    <h2>2. Prikaz glazbe i korisničkih preferencija</h2>
+
+    <p>
+        Prije nego što sustav može preporučiti pjesmu, mora imati
+        neke informacije na temelju kojih će donijeti odluku.
+        Pretpostavimo da želimo preporučiti glazbu osobi koja
+        uglavnom sluša rock. Jedna je mogućnost pronaći pjesme
+        sličnog zvuka onima koje već sluša, a druga je pogledati
+        što slušaju ostali ljubitelji rocka.
+    </p>
+
+    <p>
+        Riječ je o dvama različitim pristupima istom problemu.
+        U prvom nas slučaju zanimaju svojstva samih pjesama,
+        dok nas u drugom zanimaju navike slušanja korisnika.
+        Upravo će ta razlika biti važna kada budemo proučavali
+        pojedine algoritme za preporučivanje.
+    </p>
+
+    <p>
+        Kako bismo nad tim podacima mogli provoditi matematičke
+        operacije, najprije ih moramo prikazati u odgovarajućem
+        obliku. Pjesme ćemo predstavljati vektorima značajki,
+        a interakcije između korisnika i pjesama organizirat
+        ćemo u obliku matrice.
+    </p>
+
+    <h3>2.1. Vektorski prikaz pjesama</h3>
+
+    <p>
+        Kada pokušavamo opisati neku pjesmu, često koristimo
+        izraze poput brza, spora, energična ili smirena.
+        Iako takvi opisi nama imaju smisla, računalu je teško
+        na temelju njih precizno uspoređivati pjesme.
+        Primjerice, koliko je jedna pjesma energičnija od druge
+        i što zapravo znači da dvije pjesme imaju sličan ritam?
+    </p>
+
+    <p>
+        Jedan od načina rješavanja tog problema jest izdvajanje
+        <strong>značajki</strong> (engl. <i>features</i>),
+        odnosno svojstava kojima opisujemo pojedinu pjesmu.
+        Neke značajke možemo izračunati ili procijeniti analizom
+        zvučnog zapisa, dok druge dobivamo iz dodatnih podataka
+        o pjesmi, poput žanra ili izvođača. U radu van den Oorda
+        i suradnika <a href="#ref-oord">[4]</a> prikazan je
+        i pristup u kojem se korisne reprezentacije zvučnog
+        zapisa automatski uče iz podataka.
+    </p>
+
+    <p>Primjeri numeričkih značajki pjesme su:</p>
+
+    <ul>
+        <li>
+            <strong>Tempo</strong> – brzina izvođenja glazbe,
+            najčešće izražena brojem otkucaja u minuti (BPM).
+        </li>
+
+        <li>
+            <strong>Energičnost</strong> – procjena intenziteta
+            pjesme. Brze i glasne pjesme često imaju veću
+            vrijednost ove značajke.
+        </li>
+
+        <li>
+            <strong>Plesnost</strong> – procjena prikladnosti
+            pjesme za ples, koja može ovisiti o tempu,
+            ritmu i pravilnosti otkucaja.
+        </li>
+
+        <li>
+            <strong>Akustičnost</strong> – procjena u kojoj
+            mjeri pjesma ima akustična, a ne elektronički
+            oblikovana zvučna obilježja.
+        </li>
+    </ul>
+<h4>Kategorijske značajke</h4>
+
+<p>
+    Osim numeričkih značajki, pjesme možemo opisati
+    i kategorijskim značajkama (engl. <i>categorical
+    features</i>), poput žanra, izvođača ili jezika
+    pjesme. Takve značajke poprimaju vrijednosti
+    iz određenog skupa kategorija.
+</p>
+
+<p>
+    Budući da među kategorijama poput glazbenih žanrova
+    ne postoji prirodan poredak, nije prikladno jednostavno
+    im pridružiti brojeve. Primjerice, ako rock označimo
+    brojem 1, pop brojem 2, a jazz brojem 3, računanjem
+    udaljenosti između tih brojeva umjetno bismo uveli
+    odnose sličnosti među žanrovima.
+</p>
+
+<p>
+    Jedan od načina numeričkog prikazivanja kategorijskih
+    značajki jest <strong>one-hot kodiranje</strong>
+    (engl. <i>one-hot encoding</i>). Ako značajka ima
+    \(q\) mogućih kategorija, svaku kategoriju predstavljamo
+    jediničnim vektorom iz prostora \(\mathbb{R}^{q}\),
+    pri čemu je komponenta koja odgovara toj kategoriji
+    jednaka 1, a sve ostale komponente jednake su 0.
+</p>
+
+<div class="example">
+    <h4>Primjer one-hot kodiranja žanrova</h4>
+
+    <table class="matrix-table">
+        <thead>
+            <tr>
+                <th scope="col">Žanr</th>
+                <th scope="col">Rock</th>
+                <th scope="col">Pop</th>
+                <th scope="col">Jazz</th>
+                <th scope="col">Klasična glazba</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            <tr>
+                <th scope="row">Rock</th>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td>0</td>
+            </tr>
+
+            <tr>
+                <th scope="row">Pop</th>
+                <td>0</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+            </tr>
+
+            <tr>
+                <th scope="row">Jazz</th>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>0</td>
+            </tr>
+
+            <tr>
+                <th scope="row">Klasična glazba</th>
+                <td>0</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <p>
+        Pjesmu koja pripada rock žanru tako možemo
+        opisati vektorom
+    </p>
+
+    \[
+        \mathbf{g}=(1,0,0,0).
+    \]
+
+    <p>
+        Ako pjesma pripada većem broju žanrova, možemo
+        koristiti <strong>multi-hot kodiranje</strong>,
+        kod kojeg više komponenti može biti jednako 1.
+        Primjerice, pjesmu koja pripada rock i pop žanru
+        predstavljamo vektorom
+    </p>
+
+    \[
+        \mathbf{g}=(1,1,0,0).
+    \]
+</div>
+
+<p>
+    One-hot kodiranjem izbjegavamo uvođenje proizvoljnog
+    poretka među kategorijama, ali su sve različite
+    kategorije međusobno jednako udaljene prema
+    euklidskoj udaljenosti. Osim toga, kod velikog broja
+    kategorija dobivamo vektore vrlo velike dimenzije.
+    Jedno od mogućih rješenja predstavljaju naučene
+    vektorske reprezentacije (engl. <i>embeddings</i>),
+    kojima kategorije možemo prikazati vektorima
+    manje dimenzije.
+</p>
+
+<p>
+    Kodirane kategorijske značajke možemo pridružiti
+    numeričkim značajkama i tako dobiti zajednički
+    vektor značajki pjesme. Primjerice, rock pjesmu
+    tempa 120 BPM, energičnosti 0,85, plesnosti 0,80
+    i akustičnosti 0,10 možemo predstaviti vektorom
+</p>
+
+\[
+    \mathbf{x}=
+    (120;\ 0{,}85;\ 0{,}80;\ 0{,}10;\
+    1;\ 0;\ 0;\ 0)
+    \in\mathbb{R}^{8}.
+\]
+
+<p>
+    U primjerima koji slijede radi jednostavnosti
+    izračuna koristit ćemo samo četiri prethodno
+    opisane numeričke značajke.
+</p>
+
+
+
+    <p>
+        Ako svakoj od odabranih značajki pridružimo brojčanu
+        vrijednost, pjesmu više ne moramo promatrati kao zvučni
+        zapis, nego je za potrebe preporučivanja možemo
+        predstaviti uređenom \(d\)-torkom realnih brojeva,
+        odnosno <strong>vektorom značajki</strong>.
+    </p>
+
+    <p>
+        Na taj način problem uspoređivanja dviju pjesama
+        svodimo na matematički problem uspoređivanja
+        dvaju vektora.
+    </p>
+
+    <div class="definition">
+        <h4>Definicija: vektor značajki</h4>
+
+        <p>
+            Neka je svaka pjesma opisana s \(d\) numeričkih
+            značajki. Tada \(j\)-tu pjesmu predstavljamo
+            vektorom
+        </p>
+
+        \[
+            \mathbf{x}_j =
+            (x_{j1}, x_{j2}, \ldots, x_{jd})
+            \in \mathbb{R}^{d},
+        \]
+
+        <p>
+            gdje je \(x_{jl}\) vrijednost \(l\)-te značajke
+            \(j\)-te pjesme, a \(d\) ukupan broj odabranih
+            značajki.
+        </p>
+    </div>
+
+    <div class="example">
+        <h4>Primjer 1. Prikaz pjesama pomoću značajki</h4>
+
+        <p>
+            Promotrimo četiri zamišljene pjesme opisane
+            sljedećim vrijednostima. Vrijednosti su odabrane
+            radi ilustracije i ne pripadaju stvarnim pjesmama.
+        </p>
+
+        <table class="matrix-table">
+            <caption>Tablica 1. Primjer značajki pjesama</caption>
+
+            <thead>
+                <tr>
+                    <th scope="col">Pjesma</th>
+                    <th scope="col">Tempo (BPM)</th>
+                    <th scope="col">Energičnost</th>
+                    <th scope="col">Plesnost</th>
+                    <th scope="col">Akustičnost</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                <tr>
+                    <th scope="row">A</th>
+                    <td>120</td>
+                    <td>0,85</td>
+                    <td>0,80</td>
+                    <td>0,10</td>
+                </tr>
+
+                <tr>
+                    <th scope="row">B</th>
+                    <td>125</td>
+                    <td>0,90</td>
+                    <td>0,75</td>
+                    <td>0,15</td>
+                </tr>
+
+                <tr>
+                    <th scope="row">C</th>
+                    <td>75</td>
+                    <td>0,25</td>
+                    <td>0,30</td>
+                    <td>0,90</td>
+                </tr>
+
+                <tr>
+                    <th scope="row">D</th>
+                    <td>95</td>
+                    <td>0,45</td>
+                    <td>0,55</td>
+                    <td>0,65</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <p>
+            Pjesmu A tada predstavljamo četverodimenzionalnim
+            vektorom
+        </p>
+
+        \[
+            \mathbf{x}_A =
+            (120;\ 0{,}85;\ 0{,}80;\ 0{,}10).
+        \]
+
+        <p>
+            Već iz tablice možemo primijetiti određene
+            sličnosti među pjesmama. Pjesme A i B imaju
+            približno jednak tempo, visoku energičnost
+            i plesnost te nisku akustičnost. S druge strane,
+            pjesma C je sporija, manje energična i izraženijih
+            akustičnih obilježja.
+        </p>
+
+        <p>
+            Ako korisnik voli pjesmu A, intuitivno bismo mu
+            prije preporučili pjesmu B nego pjesmu C.
+            Međutim, kako bi računalo moglo donijeti takvu
+            odluku, potrebna nam je matematička mjera kojom
+            ćemo izraziti sličnost između njihovih vektora
+            značajki.
+        </p>
+    </div>
+
+    <p>
+        Pritom moramo biti oprezni jer se značajke ne nalaze
+        nužno na istoj ljestvici. U našem primjeru tempo
+        poprima vrijednosti reda veličine stotinu, dok su
+        ostale značajke izražene brojevima između 0 i 1.
+        Kada bismo vektore izravno uspoređivali, tempo bi
+        mogao imati nerazmjerno velik utjecaj na rezultat.
+        Tom ćemo se problemu vratiti pri obradi mjera
+        sličnosti.
+    </p>
+
+    <h3>2.2. Prikupljanje podataka o korisnicima</h3>
+
+   <p>
+    Sada kada znamo kako računalo može opisati pojedinu pjesmu,
+    postavlja se pitanje kako može saznati kakvu glazbu korisnik
+    voli. Kada slušamo glazbu, neke pjesme poslušamo više puta,
+    neke odmah preskočimo, a one koje nam se posebno svide često
+    spremimo na popis omiljenih pjesama. Iako toga možda nismo
+    svjesni, svakom takvom radnjom sustavu dajemo određene
+    informacije o svom glazbenom ukusu.
+</p>
+
+<p>
+    Ovisno o načinu na koji sustav dolazi do tih informacija,
+    razlikujemo dvije vrste povratnih informacija
+    <a href="#ref-hu">[3]</a>:
+</p>
+
+    <ul>
+        <li>
+            <strong>Eksplicitne povratne informacije</strong>
+            (engl. <i>explicit feedback</i>) dobivamo kada
+            korisnik izravno izrazi svoje mišljenje, primjerice
+            ocjenjivanjem pjesme ili označavanjem da mu se sviđa.
+        </li>
+
+        <li>
+            <strong>Implicitne povratne informacije</strong>
+            (engl. <i>implicit feedback</i>) dobivamo
+            promatranjem ponašanja korisnika, primjerice
+            broja slušanja, preskakanja pjesama ili dodavanja
+            pjesama na popise za reprodukciju.
+        </li>
+    </ul>
+
+    <p>
+        Implicitne povratne informacije posebno su korisne
+        jer ne zahtijevaju od korisnika da ocijeni svaku pjesmu.
+        Međutim, njihovo tumačenje nije uvijek jednostavno.
+        Ako smo neku pjesmu poslušali deset puta, to može biti
+        pokazatelj da nam se sviđa, ali ne mora nužno biti tako.
+        Možda se pjesma često nalazila na popisu koji smo
+        slušali u pozadini.
+    </p>
+
+    <p>
+        S druge strane, činjenica da neku pjesmu nikada nismo
+        poslušali ne znači da nam se ona ne sviđa. Moguće je
+        da za nju jednostavno još ne znamo.
+    </p>
+
+
+    <h3>2.3. Matrica korisnik–pjesma</h3>
+
+    <p>
+        Prikupljene podatke o interakcijama korisnika s pjesmama
+        možemo organizirati u obliku matrice. Redci matrice
+        predstavljaju korisnike, a stupci pjesme.
+    </p>
+
+    <div class="definition">
+        <h4>Definicija: matrica korisnik–pjesma</h4>
+
+        <p>
+            Za sustav s \(m\) korisnika i \(n\) pjesama
+            definiramo matricu
+        </p>
+
+        \[
+            R = (r_{ij}) \in \mathbb{R}^{m \times n},
+        \]
+
+        <p>
+            gdje element \(r_{ij}\) predstavlja numeričku
+            vrijednost interakcije korisnika \(i\) s pjesmom
+            \(j\). U našem primjeru ta će vrijednost biti
+            broj zabilježenih slušanja pjesme.
+        </p>
+    </div>
+
+    <div class="example">
+        <h4>Primjer 2. Matrica slušanja</h4>
+
+        <p>
+            Pretpostavimo da imamo tri korisnika i četiri
+            pjesme. Njihovu povijest slušanja prikazujemo
+            sljedećom matricom:
+        </p>
+
+        <table class="matrix-table">
+            <caption>Tablica 2. Broj slušanja pojedinih pjesama</caption>
+
+            <thead>
+                <tr>
+                    <th scope="col">Korisnik</th>
+                    <th scope="col">Pjesma A</th>
+                    <th scope="col">Pjesma B</th>
+                    <th scope="col">Pjesma C</th>
+                    <th scope="col">Pjesma D</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                <tr>
+                    <th scope="row">Ana</th>
+                    <td>8</td>
+                    <td>6</td>
+                    <td>0</td>
+                    <td>0</td>
+                </tr>
+
+                <tr>
+                    <th scope="row">Marko</th>
+                    <td>7</td>
+                    <td>5</td>
+                    <td>0</td>
+                    <td>4</td>
+                </tr>
+
+                <tr>
+                    <th scope="row">Petra</th>
+                    <td>0</td>
+                    <td>1</td>
+                    <td>9</td>
+                    <td>6</td>
+                </tr>
+            </tbody>
+        </table>
+
+        \[
+            R =
+            \begin{pmatrix}
+                8 &amp; 6 &amp; 0 &amp; 0 \\
+                7 &amp; 5 &amp; 0 &amp; 4 \\
+                0 &amp; 1 &amp; 9 &amp; 6
+            \end{pmatrix}
+        \]
+
+        <p>
+            Ana i Marko često slušaju pjesme A i B, dok Petra
+            uglavnom sluša pjesme C i D. Na temelju tih podataka
+            mogli bismo pretpostaviti da Ana i Marko imaju
+            sličan glazbeni ukus. Budući da Marko sluša i pjesmu D,
+            koju Ana još nije poslušala, ona bi mogla biti
+            dobar kandidat za preporuku Ani.
+        </p>
+    </div>
+
+    <p>
+    U stvarnim sustavima broj korisnika i pjesama mnogo je
+    veći nego u našem primjeru. Budući da svaki korisnik
+    posluša tek mali dio svih dostupnih pjesama, većina
+    elemenata matrice slušanja ima vrijednost nula.
+    Matrice u kojima je većina elemenata jednaka nuli
+    nazivamo <strong>rijetkim matricama</strong>
+    (engl. <i>sparse matrices</i>).
+</p>
+
+    <p>
+        Sada imamo dva različita načina predstavljanja
+        podataka: vektore koji opisuju same pjesme i matricu
+        koja opisuje ponašanje korisnika. U nastavku ćemo
+        vidjeti kako pomoću tih podataka možemo stvarati
+        preporuke.
+    </p>
+
+</section>
+
+<!-- 3. Preporučivanje prema popularnosti -->
+
+<section id="popularnost">
+    <h2>3. Preporučivanje prema popularnosti</h2>
+
+    <p>
+        Kada ne znamo ništa o glazbenom ukusu neke osobe,
+        jedan od najjednostavnijih načina preporučivanja
+        glazbe jest predložiti joj pjesme koje sluša velik
+        broj ljudi. Upravo se na toj ideji temelji
+        <strong>preporučivanje prema popularnosti</strong>
+        (engl. <i>popularity-based recommendation</i>).
+        Sličan princip možemo primijetiti na glazbenim
+        ljestvicama koje prikazuju trenutačno najslušanije pjesme.
+    </p>
+
+    <p>
+        Popularnost pjesme možemo odrediti na različite načine,
+        primjerice prema ukupnom broju slušanja ili broju
+        različitih korisnika koji su je poslušali. U nastavku
+        ćemo kao mjeru popularnosti koristiti ukupan broj
+        slušanja, prema pristupu koji Schedl opisuje u radu
+        <a href="#ref-popularnost">[5]</a>.
+    </p>
+
+    <h3>3.1. Matematička formulacija algoritma</h3>
+
+    <p>
+        Neka je \(R = (r_{ij}) \in \mathbb{R}^{m \times n}\)
+        matrica korisnik–pjesma iz prethodnog poglavlja.
+        Popularnost pjesme \(j\) definiramo kao
+    </p>
+
+    \[
+        p_j = \sum_{i=1}^{m} r_{ij},
+    \]
+
+    <p>
+        odnosno kao zbroj elemenata \(j\)-tog stupca
+        matrice \(R\).
+    </p>
+
+    <p>
+        Ako korisniku želimo preporučiti najviše \(k\)
+        novih pjesama, algoritam se sastoji od sljedećih koraka:
+    </p>
+
+    <ol>
+        <li>Izračunamo popularnost svake pjesme.</li>
+
+        <li>Sortiramo pjesme silazno prema popularnosti.</li>
+
+        <li>Izostavimo pjesme koje je korisnik već poslušao.</li>
+
+        <li>
+            Preporučimo prvih \(k\) preostalih pjesama,
+            odnosno sve preostale ako ih je manje od \(k\).
+        </li>
+    </ol>
+
+    <h3>3.2. Primjer preporučivanja</h3>
+
+    <div class="example">
+        <h4>Primjer 3. Preporučivanje najpopularnijih pjesama</h4>
+
+        <p>
+            Promotrimo matricu slušanja iz prethodnog poglavlja:
+        </p>
+
+        \[
+            R =
+            \begin{pmatrix}
+                8 &amp; 6 &amp; 0 &amp; 0 \\
+                7 &amp; 5 &amp; 0 &amp; 4 \\
+                0 &amp; 1 &amp; 9 &amp; 6
+            \end{pmatrix}.
+        \]
+
+        <p>
+            Popularnost pojedinih pjesama izračunavamo
+            na sljedeći način:
+        </p>
+
+        \[
+            \begin{aligned}
+                p_A &amp;= 8+7+0=15, \\
+                p_B &amp;= 6+5+1=12, \\
+                p_C &amp;= 0+0+9=9, \\
+                p_D &amp;= 0+4+6=10.
+            \end{aligned}
+        \]
+
+        <p>
+            Sortiranjem pjesama prema ukupnom broju slušanja
+            dobivamo sljedeći poredak:
+        </p>
+
+        <div class="popularity-chart">
+
+            <div class="chart-row">
+                <span>Pjesma A</span>
+                <div class="bar-track">
+                    <div class="chart-bar" style="width: 100%">
+                    </div>
+                </div>
+                <span>15</span>
+            </div>
+
+            <div class="chart-row">
+                <span>Pjesma B</span>
+                <div class="bar-track">
+                    <div class="chart-bar" style="width: 80%">
+                    </div>
+                </div>
+                <span>12</span>
+            </div>
+
+            <div class="chart-row">
+                <span>Pjesma D</span>
+                <div class="bar-track">
+                    <div class="chart-bar" style="width: 66.67%">
+                    </div>
+                </div>
+                <span>10</span>
+            </div>
+
+            <div class="chart-row">
+                <span>Pjesma C</span>
+                <div class="bar-track">
+                    <div class="chart-bar" style="width: 60%">
+                    </div>
+                </div>
+                <span>9</span>
+            </div>
+
+        </div>
+
+        <p class="chart-caption">
+            Ukupan broj slušanja pojedinih pjesama.
+        </p>
+
+        <p>
+            Budući da je Ana već slušala pjesme A i B,
+            njih nećemo uzeti u obzir pri stvaranju preporuke.
+            Od preostalih pjesama, pjesma D ima veću
+            popularnost od pjesme C, pa ćemo Ani najprije
+            preporučiti <strong>pjesmu D</strong>.
+        </p>
+    </div>
+
+    <h3>3.3. Prednosti i nedostaci</h3>
+
+    <p>
+        Glavna je prednost ove metode njezina jednostavnost.
+        Za stvaranje preporuke nisu nam potrebni podaci
+        o glazbenom ukusu pojedinog korisnika, zbog čega
+        je možemo primijeniti i na korisnike koji su tek
+        počeli koristiti sustav.
+    </p>
+
+    <p>
+        Međutim, činjenica da je neka pjesma popularna
+        ne znači nužno da će se svidjeti svakom korisniku.
+        Osoba koja uglavnom sluša jazz možda neće biti
+        zadovoljna preporukama sastavljenima od trenutačno
+        popularnih pop pjesama. Osim toga, manje poznate
+        pjesme imaju manju mogućnost pojavljivanja među
+        preporukama, neovisno o tome koliko bi se dobro
+        uklopile u korisnikov glazbeni ukus.
+    </p>
+
+    <p>
+        Kako bismo dobili preporuke koje su bolje prilagođene
+        pojedinom korisniku, potrebno je uzeti u obzir
+        i njegove osobne preferencije.
+    </p>
+
+</section>
+
+
+<!-- 4. Preporučivanje na temelju sadržaja -->
+
+<section id="sadrzaj">
+    <h2>4. Preporučivanje na temelju sadržaja</h2>
+
+    <p>
+        Kada pronađemo pjesmu koja nam se posebno sviđa,
+        često poželimo pronaći još pjesama sličnog zvuka.
+        Možda nam odgovara njezin ritam, energičnost ili
+        kombinacija različitih glazbenih obilježja.
+        Upravo se na toj ideji temelji
+        <strong>preporučivanje na temelju sadržaja</strong>
+        (engl. <i>content-based filtering</i>).
+    </p>
+
+    <p>
+        Za razliku od preporučivanja prema popularnosti,
+        ovaj pristup koristi informacije o samim pjesmama
+        i prethodnim preferencijama korisnika. Cilj je
+        pronaći pjesme čije su značajke slične značajkama
+        pjesama koje korisnik već voli
+        <a href="#ref-deldjoo">[6]</a>.
+        Pritom nam nisu potrebni podaci o navikama
+        slušanja drugih korisnika.
+    </p>
+
+
+    <h3>4.1. Normalizacija značajki</h3>
+
+    <p>
+        Prisjetimo se vektora značajki iz drugog poglavlja.
+        Pjesmu A predstavili smo vektorom
+    </p>
+
+    \[
+        \mathbf{x}_A =
+        (120;\ 0{,}85;\ 0{,}80;\ 0{,}10).
+    \]
+
+    <p>
+        Odmah možemo primijetiti jedan problem. Vrijednost
+        tempa mnogo je veća od vrijednosti ostalih značajki.
+        Kada bismo pjesme uspoređivali izravno pomoću takvih
+        vektora, tempo bi mogao imati znatno veći utjecaj
+        na rezultat, iako nam možda nije važniji od ostalih
+        značajki.
+    </p>
+
+    <p>
+        Kako bismo smanjili taj utjecaj, značajke možemo
+        svesti na zajedničku ljestvicu. Jedan od načina
+        jest <strong>min-max normalizacija</strong>.
+    </p>
+
+    <div class="definition">
+        <h4>Definicija: min-max normalizacija</h4>
+
+        <p>
+            Neka su \(x_{\min}\) i \(x_{\max}\) najmanja
+            i najveća vrijednost promatrane značajke.
+            Normaliziranu vrijednost \(x'\) računamo kao
+        </p>
+
+        \[
+            x' = \frac{x-x_{\min}}{x_{\max}-x_{\min}},
+        \]
+
+        <p>
+            pri čemu pretpostavljamo da je
+            \(x_{\max}>x_{\min}\).
+            Na taj način vrijednosti promatrane značajke
+            iz raspona \([x_{\min},x_{\max}]\) preslikavamo u interval
+            \([0,1]\).
+        </p>
+    </div>
+
+    <p>
+        Ako su sve vrijednosti neke značajke jednake,
+        ona ne pridonosi razlikovanju pjesama pa je
+        možemo izostaviti iz usporedbe.
+    </p>
+
+    <div class="example">
+        <h4>Primjer 4. Normalizacija tempa</h4>
+
+        <p>
+            U našem primjeru najmanji tempo iznosi 75,
+            a najveći 125 otkucaja u minuti.
+            Normalizirani tempo pjesme A iznosi
+        </p>
+
+        \[
+            x'_A =
+            \frac{120-75}{125-75}
+            = \frac{45}{50}
+            = 0{,}9.
+        \]
+
+        <p>
+            Budući da su ostale značajke već izražene
+            vrijednostima između 0 i 1, u ovom ćemo ih
+            primjeru ostaviti nepromijenjenima.
+        </p>
+
+        <table class="matrix-table">
+            <caption>
+                Tablica 3. Značajke pjesama nakon
+                normalizacije tempa
+            </caption>
+
+            <thead>
+                <tr>
+                    <th scope="col">Pjesma</th>
+                    <th scope="col">Tempo</th>
+                    <th scope="col">Energičnost</th>
+                    <th scope="col">Plesnost</th>
+                    <th scope="col">Akustičnost</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                <tr>
+                    <th scope="row">A</th>
+                    <td>0,90</td>
+                    <td>0,85</td>
+                    <td>0,80</td>
+                    <td>0,10</td>
+                </tr>
+
+                <tr>
+                    <th scope="row">B</th>
+                    <td>1,00</td>
+                    <td>0,90</td>
+                    <td>0,75</td>
+                    <td>0,15</td>
+                </tr>
+
+                <tr>
+                    <th scope="row">C</th>
+                    <td>0,00</td>
+                    <td>0,25</td>
+                    <td>0,30</td>
+                    <td>0,90</td>
+                </tr>
+
+                <tr>
+                    <th scope="row">D</th>
+                    <td>0,40</td>
+                    <td>0,45</td>
+                    <td>0,55</td>
+                    <td>0,65</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <p>
+        Sada su sve značajke izražene na istoj ljestvici.
+        To ne znači nužno da su jednako važne za glazbeni
+        ukus korisnika, ali smo uklonili veliku razliku
+        u rasponima njihovih vrijednosti.
+    </p>
+
+
+    <h3>4.2. Euklidska udaljenost i kosinusna sličnost</h3>
+
+    <p>
+        Nakon što smo pjesme predstavili vektorima
+        značajki i prilagodili njihove ljestvice,
+        potrebno je odrediti koliko su ti vektori
+        međusobno slični. U tu svrhu možemo koristiti
+        različite matematičke mjere. Razmotrit ćemo
+        dvije: euklidsku udaljenost i kosinusnu sličnost.
+    </p>
+
+    <h4>Euklidska udaljenost</h4>
+
+    <p>
+        Najjednostavnija je ideja promatrati vektore
+        značajki kao točke u višedimenzionalnom prostoru.
+        Što su dvije točke bliže, to su i značajke pjesama
+        koje one predstavljaju sličnije.
+    </p>
+
+    <div class="definition">
+        <h4>Definicija: euklidska udaljenost</h4>
+
+        <p>
+            Euklidsku udaljenost između vektora
+            \(\mathbf{x},\mathbf{y}\in\mathbb{R}^{d}\)
+            definiramo kao
+        </p>
+
+        \[
+            d_E(\mathbf{x},\mathbf{y})
+            = \|\mathbf{x}-\mathbf{y}\|_2
+            = \sqrt{\sum_{l=1}^{d}(x_l-y_l)^2}.
+        \]
+
+        <p>
+            Manja udaljenost znači veću sličnost
+            prema ovoj mjeri. Udaljenost je jednaka
+            nuli ako i samo ako su vektori jednaki.
+        </p>
+    </div>
+
+    <h4>Kosinusna sličnost</h4>
+
+    <p>
+        Drugi je pristup promatrati kut između vektora,
+        umjesto udaljenosti njihovih krajnjih točaka.
+        Na taj način uspoređujemo smjerove vektora,
+        neovisno o njihovim duljinama.
+    </p>
+
+    <div class="definition">
+        <h4>Definicija: kosinusna sličnost</h4>
+
+        <p>
+            Za dva nenulta vektora
+            \(\mathbf{x},\mathbf{y}\in\mathbb{R}^{d}\)
+            kosinusnu sličnost definiramo kao
+        </p>
+
+        \[
+            \operatorname{sim}(\mathbf{x},\mathbf{y})
+            =
+            \frac{\mathbf{x}\cdot\mathbf{y}}
+            {\|\mathbf{x}\|_2\|\mathbf{y}\|_2}
+            =
+            \frac{\sum_{l=1}^{d}x_ly_l}
+            {\sqrt{\sum_{l=1}^{d}x_l^2}
+            \sqrt{\sum_{l=1}^{d}y_l^2}}.
+        \]
+
+        <p>
+            Iz geometrijske interpretacije skalarnog
+            produkta slijedi
+        </p>
+
+        \[
+            \operatorname{sim}(\mathbf{x},\mathbf{y})
+            = \cos\theta,
+        \]
+
+        <p>
+            gdje je \(\theta\) kut između vektora
+            \(\mathbf{x}\) i \(\mathbf{y}\).
+        </p>
+    </div>
+
+    <p>
+        Kosinusna sličnost poprima vrijednosti između
+        \(-1\) i \(1\), pri čemu vrijedi:
+    </p>
+
+    <ul>
+        <li>
+            \(1\) – vektori imaju isti smjer;
+        </li>
+
+        <li>
+            \(0\) – vektori su međusobno okomiti;
+        </li>
+
+        <li>
+            \(-1\) – vektori imaju suprotne smjerove.
+        </li>
+    </ul>
+
+    <p>
+        Budući da su u našem primjeru sve komponente
+        vektora nenegativne, kosinusna sličnost nenultih
+        vektora poprimat će vrijednosti iz intervala
+        \([0,1]\). Što je vrijednost bliža jedinici,
+        to su smjerovi vektora sličniji.
+    </p>
+
+
+    <p>
+        Ako su sve komponente nenegativne, skalarni produkt je također
+        nenegativan, pa kosinusna sličnost pripada intervalu \([0,1]\).
+        Zato ćemo je u nastavku koristiti kao ocjenu sličnosti.
+    </p>
+
+    <h3>4.3. Algoritam preporučivanja</h3>
+
+    <p>
+        Dosad smo promatrali kako možemo usporediti
+        dvije pjesme. Međutim, glazbeni ukus korisnika
+        teško je opisati samo jednom pjesmom.
+        Kako bismo uzeli u obzir više pjesama koje
+        korisnik sluša, izgradit ćemo njegov
+        <strong>korisnički profil</strong>.
+    </p>
+
+    <p>
+        U našem jednostavnom modelu korisnički profil
+        definirat ćemo kao aritmetičku sredinu vektora
+        značajki prethodno poslušanih pjesama.
+        Time pretpostavljamo da svaka od tih pjesama
+        jednako dobro predstavlja korisnikov ukus.
+    </p>
+
+    <p>
+        Neka je \(S_i\) skup indeksa pjesama koje je
+        korisnik \(i\) već poslušao, odnosno
+    </p>
+
+    \[
+        S_i = \{j : r_{ij}>0\}.
+    \]
+
+    <p>
+        Ako je skup \(S_i\) neprazan, korisnički profil
+        definiramo kao
+    </p>
+
+    \[
+        \mathbf{p}_i =
+        \frac{1}{|S_i|}
+        \sum_{j\in S_i}\mathbf{x}_j,
+    \]
+
+    <p>
+        gdje je \(\mathbf{x}_j\) vektor značajki pjesme
+        \(j\) nakon prilagodbe ljestvica, a \(|S_i|\)
+        broj prethodno poslušanih pjesama.
+    </p>
+
+    <p>
+        Za svaku neposlušanu pjesmu \(j\) računamo
+        ocjenu sličnosti s korisničkim profilom:
+    </p>
+
+    \[
+        s_{ij} =
+        \operatorname{sim}(\mathbf{p}_i,\mathbf{x}_j).
+    \]
+
+    <p>Algoritam se sastoji od sljedećih koraka:</p>
+
+    <ol>
+        <li>Prilagodimo ljestvice značajki pjesama.</li>
+
+        <li>
+            Izračunamo korisnički profil kao prosjek
+            vektora prethodno poslušanih pjesama.
+        </li>
+
+        <li>
+            Izračunamo kosinusnu sličnost korisničkog
+            profila sa svakom neposlušanom pjesmom.
+        </li>
+
+        <li>
+            Sortiramo pjesme silazno prema dobivenim
+            vrijednostima sličnosti.
+        </li>
+
+        <li>Preporučimo najviše prvih \(k\) pjesama.</li>
+    </ol>
+
+    <p>
+        Pretpostavljamo da su vektori koje uspoređujemo
+        nenulti. Ako korisnik još nema povijest slušanja
+        ili ne možemo izgraditi valjan korisnički profil,
+        možemo privremeno koristiti preporučivanje
+        prema popularnosti. Pjesme s nultim vektorom značajki
+        izostavljamo iz računanja kosinusne sličnosti.
+    </p>
+
+    <div class="example">
+        <h4>Primjer 5. Stvaranje preporuke za Anu</h4>
+
+        <p>
+            Prisjetimo se Ane iz prethodnih poglavlja.
+            Ana je već slušala pjesme A i B,
+            dok pjesme C i D još nije poslušala.
+        </p>
+
+        <p>
+            Koristeći vektore iz tablice 3,
+            izračunavamo njezin korisnički profil:
+        </p>
+
+        \[
+            \begin{aligned}
+            \mathbf{p}_{\text{Ana}}
+            &amp;=
+            \frac{\mathbf{x}_A+\mathbf{x}_B}{2}\\
+            &amp;=
+            \frac{1}{2}\bigl(
+            1{,}90;\ 1{,}75;\ 1{,}55;\ 0{,}25
+            \bigr)\\
+            &amp;=
+            (0{,}95;\ 0{,}875;\ 0{,}775;\ 0{,}125).
+            \end{aligned}
+        \]
+
+        <p>
+            Sada taj profil uspoređujemo s vektorima
+            pjesama C i D. Skalarni produkt profila
+            i vektora pjesme C iznosi
+        </p>
+
+        \[
+            \begin{aligned}
+            \mathbf{p}_{\text{Ana}}\cdot\mathbf{x}_C
+            &amp;=
+            0{,}95\cdot 0
+            +0{,}875\cdot 0{,}25\\
+            &amp;\quad
+            +0{,}775\cdot 0{,}30
+            +0{,}125\cdot 0{,}90\\
+            &amp;=0{,}56375.
+            \end{aligned}
+        \]
+
+        <p>
+            Dijeljenjem skalarnog produkta umnoškom
+            normi vektora dobivamo
+        </p>
+
+        \[
+            \operatorname{sim}
+            (\mathbf{p}_{\text{Ana}},\mathbf{x}_C)
+            \approx 0{,}380.
+        \]
+
+        <p>
+            Analogno računamo sličnost s pjesmom D:
+        </p>
+
+        \[
+            \operatorname{sim}
+            (\mathbf{p}_{\text{Ana}},\mathbf{x}_D)
+            \approx 0{,}813.
+        \]
+
+        <div class="popularity-chart">
+
+            <div class="chart-row">
+                <span>Pjesma D</span>
+
+                <div class="bar-track">
+                    <div class="chart-bar"
+                         style="width: 81.3%">
+                    </div>
+                </div>
+
+                <span>0,813</span>
+            </div>
+
+            <div class="chart-row">
+                <span>Pjesma C</span>
+
+                <div class="bar-track">
+                    <div class="chart-bar"
+                         style="width: 38%">
+                    </div>
+                </div>
+
+                <span>0,380</span>
+            </div>
+
+        </div>
+
+        <p class="chart-caption">
+            Kosinusna sličnost pjesama s Aninim profilom.
+        </p>
+
+        <p>
+            Budući da je sličnost pjesme D s Aninim
+            korisničkim profilom veća od sličnosti
+            pjesme C, algoritam će Ani najprije
+            preporučiti <strong>pjesmu D</strong>.
+        </p>
+
+        <p>
+            Zanimljivo je da smo istu preporuku dobili
+            i algoritmom iz prethodnog poglavlja,
+            ali iz potpuno različitih razloga.
+            Tada smo pjesmu D odabrali zbog njezine
+            popularnosti, dok smo je sada odabrali
+            zbog sličnosti s pjesmama koje Ana sluša.
+        </p>
+    </div>
+
+
+    <h4>Težinski korisnički profil</h4>
+
+    <p>
+        Dosad smo svim poslušanim pjesmama pridruživali jednaku važnost.
+        No što ako korisnik jednu pjesmu sluša gotovo svaki dan, a drugu
+        je poslušao samo jednom? Jedna je mogućnost da češće slušanim
+        pjesmama damo veću težinu. Tada umjesto običnog prosjeka koristimo
+        težinsku aritmetičku sredinu:
+    </p>
+    \[
+        \mathbf{p}_i^{(w)}=
+        \frac{\sum_{j\in S_i}r_{ij}\mathbf{x}_j}
+        {\sum_{j\in S_i}r_{ij}}.
+    \]
+    <p>
+        Izraz je definiran za neprazan skup \(S_i\), jer su svi brojevi
+        slušanja u tom skupu pozitivni. Ako su jednaki, težinski profil
+        svodi se na prethodno definirani obični prosjek.
+    </p>
+    <div class="example">
+        <h4>Primjer 6. Težinski profil za Anu</h4>
+        <p>
+            Ana je pjesmu A poslušala osam, a pjesmu B šest puta.
+            Njezin težinski profil zato iznosi
+        </p>
+        \[
+            \begin{aligned}
+            \mathbf{p}_{\text{Ana}}^{(w)}
+            &amp;=\frac{8\mathbf{x}_A+6\mathbf{x}_B}{14}\\
+            &amp;=\frac{1}{14}(13{,}2;\ 12{,}2;\ 10{,}9;\ 1{,}7)\\
+            &amp;\approx (0{,}943;\ 0{,}871;\ 0{,}779;\ 0{,}121).
+            \end{aligned}
+        \]
+        <p>Koristeći nezaokruženi profil dobivamo</p>
+        \[
+            \begin{aligned}
+            \operatorname{sim}(\mathbf{p}_{\text{Ana}}^{(w)},\mathbf{x}_C)
+            &amp;\approx 0{,}379,\\
+            \operatorname{sim}(\mathbf{p}_{\text{Ana}}^{(w)},\mathbf{x}_D)
+            &amp;\approx 0{,}813.
+            \end{aligned}
+        \]
+        <p>
+            U ovom primjeru preporuka se ne mijenja jer su brojevi slušanja
+            pjesama A i B relativno bliski. Kod većih razlika u broju slušanja
+            težinski profil može dati drukčiji poredak pjesama.
+        </p>
+    </div>
+    <p>
+        Broj slušanja ipak nije savršena mjera glazbenog ukusa, pa težinski
+        profil nije nužno bolji od običnog prosjeka. U primjeru hibridnog
+        sustava zadržat ćemo obični prosjek radi jednostavnije usporedbe.
+    </p>
+<h4>Drugi načini izgradnje korisničkog profila</h4>
+
+<p>
+    Obična i težinska aritmetička sredina samo su neki
+    od mogućih načina izgradnje korisničkog profila.
+    Predstavljanje korisnika jednim vektorom može biti
+    nedovoljno ako korisnik ima više različitih
+    glazbenih preferencija.
+</p>
+
+<p>
+    Primjerice, korisnik može voljeti izrazito energičnu
+    rock glazbu, ali i smirenu akustičnu glazbu.
+    Računanjem prosjeka vektora svih poslušanih pjesama
+    možemo dobiti profil koji ne opisuje dobro nijednu
+    od tih dviju preferencija.
+</p>
+
+<p>Mogući alternativni pristupi uključuju:</p>
+
+<ul>
+    <li>
+        <strong>Višestruki korisnički profili</strong> –
+        pjesme koje korisnik sluša možemo grupirati
+        prema njihovim značajkama, primjerice pomoću
+        algoritma <i>k-means</i>, te za svaku skupinu
+        izgraditi zaseban profil. Novu pjesmu možemo
+        usporediti sa svakim od dobivenih profila
+        i uzeti najveću vrijednost sličnosti.
+    </li>
+
+    <li>
+        <strong>Pozitivni i negativni profil</strong> –
+        osim profila koji opisuje pjesme koje korisnik
+        voli, možemo izgraditi i profil na temelju
+        pjesama za koje je korisnik izrazio negativnu
+        preferenciju. Pri stvaranju preporuka tada
+        uzimamo u obzir sličnost pozitivnom profilu,
+        ali i sličnost negativnom profilu.
+    </li>
+
+    <li>
+        <strong>Profil kao skup vektora</strong> –
+        umjesto računanja jednog prosječnog vektora,
+        možemo zadržati vektore pojedinačnih pjesama
+        koje korisnik voli. Novu pjesmu uspoređujemo
+        sa svakim od tih vektora, čime izbjegavamo
+        gubitak informacija uslijed računanja prosjeka.
+        Takav pristup može biti računalno zahtjevniji.
+    </li>
+
+    <li>
+        <strong>Vremenski prilagođen profil</strong> –
+        pri izgradnji težinskog korisničkog profila
+        možemo veću važnost pridružiti novijim
+        interakcijama i tako uzeti u obzir promjene
+        glazbenog ukusa tijekom vremena.
+    </li>
+
+    <li>
+        <strong>Automatski naučen korisnički profil</strong> –
+        umjesto unaprijed definiranog postupka računanja
+        profila, njegove komponente možemo naučiti iz
+        dostupnih podataka primjenom metoda strojnog učenja.
+    </li>
+</ul>
+
+<p>
+    Odabir načina izgradnje korisničkog profila ovisi
+    o dostupnim podacima, složenosti korisnikovih
+    preferencija i računalnim zahtjevima sustava.
+    U našem ćemo se modelu radi jednostavnosti
+    zadržati na običnoj i težinskoj aritmetičkoj sredini.
+</p>
+    
+
+    <h3>4.4. Prednosti i nedostaci</h3>
+
+    <p>
+        Jedna od glavnih prednosti ovog pristupa jest
+        mogućnost preporučivanja novih pjesama.
+        Čak i ako neku pjesmu još nitko nije poslušao,
+        možemo je preporučiti ako poznajemo njezine
+        značajke.
+    </p>
+
+    <p>
+        Međutim, kvaliteta preporuka uvelike ovisi
+        o tome koliko dobro odabrane značajke opisuju
+        glazbu. Dvije pjesme mogu imati sličan tempo
+        i energičnost, a zvučati sasvim različito.
+    </p>
+
+    <p>
+        Osim toga, ako korisniku stalno preporučujemo
+        pjesme slične onima koje već sluša, postoji
+        mogućnost da će preporuke s vremenom postati
+        previše jednolične. Korisnik tako može imati
+        manje prilika za otkrivanje novih žanrova
+        i drugačijih stilova glazbe.
+    </p>
+
+    <p>
+        U sljedećem ćemo poglavlju razmotriti drugačiji
+        pristup: umjesto uspoređivanja značajki pjesama,
+        pokušat ćemo pronaći sličnosti u navikama
+        slušanja različitih korisnika.
+    </p>
+
+</section>
+
+
+<!-- 5. Suradničko filtriranje -->
+
+<section id="suradnicko">
+    <h2>5. Suradničko filtriranje</h2>
+
+    <p>
+        Zamislimo da imamo prijatelja s kojim dijelimo sličan
+        glazbeni ukus. Ako nam taj prijatelj preporuči pjesmu
+        koju još nismo čuli, postoji dobra mogućnost da će nam
+        se i ona svidjeti. Sličnom se idejom možemo koristiti
+        i pri računalnom preporučivanju glazbe.
+    </p>
+
+    <p>
+        <strong>Suradničko filtriranje</strong>
+        (engl. <i>collaborative filtering</i>) pristup je
+        preporučivanju koji se temelji na obrascima ponašanja
+        korisnika. Za razliku od prethodne metode, ovdje nam
+        nisu potrebni podaci o tempu, žanru ili drugim
+        značajkama pjesama. Dovoljno je poznavati interakcije
+        između korisnika i pjesama.
+    </p>
+
+    <p>
+        Jedan od ranih primjera primjene ove ideje u
+        preporučivanju glazbe jest sustav Ringo, koji su
+        1995. godine predstavili Shardanand i Maes
+        <a href="#ref-ringo">[2]</a>.
+    </p>
+
+    <p>
+        Dva klasična pristupa suradničkom filtriranju su:
+    </p>
+
+    <ul>
+        <li>
+            <strong>Suradničko filtriranje na temelju korisnika</strong>
+            (engl. <i>user-based collaborative filtering</i>),
+            kod kojeg tražimo sličnosti među korisnicima.
+        </li>
+
+        <li>
+            <strong>Suradničko filtriranje na temelju stavki</strong>
+            (engl. <i>item-based collaborative filtering</i>),
+            kod kojeg tražimo sličnosti među stavkama,
+            odnosno u našem slučaju među pjesmama.
+        </li>
+    </ul>
+
+
+    <h3>5.1. Suradničko filtriranje na temelju korisnika</h3>
+
+    <p>
+        Prisjetimo se matrice korisnik–pjesma iz drugog
+        poglavlja. Svaki redak te matrice opisuje navike
+        slušanja jednog korisnika. Dva korisnika možemo
+        usporediti tako da usporedimo odgovarajuće retke
+        matrice.
+    </p>
+
+    <p>
+        Korisnika \(i\) predstavljamo vektorom
+    </p>
+
+    \[
+        \mathbf{r}_i =
+        (r_{i1},r_{i2},\ldots,r_{in}),
+    \]
+
+    <p>
+        gdje \(r_{ij}\) označava broj slušanja pjesme \(j\)
+        od strane korisnika \(i\).
+    </p>
+
+    <p>
+        Sličnost dvaju korisnika \(i\) i \(l\), čiji su
+        vektori slušanja nenulti, možemo izračunati
+        pomoću kosinusne sličnosti:
+    </p>
+
+    \[
+        w_{il}^{U} =
+        \operatorname{sim}(\mathbf{r}_i,\mathbf{r}_l)
+        =
+        \frac{\sum_{j=1}^{n}r_{ij}r_{lj}}
+        {\sqrt{\sum_{j=1}^{n}r_{ij}^{2}}
+         \sqrt{\sum_{j=1}^{n}r_{lj}^{2}}}.
+    \]
+
+    <p>
+        Što je dobivena vrijednost bliža jedinici,
+        to su obrasci slušanja dvaju korisnika sličniji.
+        Pritom ne moraju imati jednak ukupan broj slušanja.
+        Važno je u kojoj mjeri slušaju iste pjesme
+        u sličnim omjerima.
+    </p>
+
+
+    <h3>5.2. Algoritam k najbližih susjeda</h3>
+
+    <p>
+        Kada stvaramo preporuku za određenog korisnika,
+        nije potrebno uzeti u obzir sve ostale korisnike
+        sustava. Korisnije je izdvojiti one čije su navike
+        slušanja najsličnije njegovima.
+    </p>
+
+    <p>
+        Na toj se ideji temelji
+        <strong>algoritam k najbližih susjeda</strong>
+        (engl. <i>k-nearest neighbors</i>, k-NN).
+        U našem slučaju najbliži susjedi su korisnici
+        s najvećom kosinusnom sličnošću.
+    </p>
+
+    <p>
+        Označimo s \(N_k(i)\) skup najviše \(k\)
+        korisnika najsličnijih korisniku \(i\).
+        Samog korisnika \(i\), korisnike s nultim
+        vektorom slušanja i korisnike čija je
+        sličnost s njim jednaka nuli ne uključujemo
+        u taj skup.
+    </p>
+
+    <p>
+        Za svaku pjesmu \(j\) koju korisnik \(i\)
+        još nije poslušao računamo ocjenu za
+        preporučivanje:
+    </p>
+
+    \[
+        s_{ij} =
+        \frac{
+            \sum_{l\in N_k(i)} w_{il}^{U}r_{lj}
+        }{
+            \sum_{l\in N_k(i)} w_{il}^{U}
+        },
+    \]
+
+    <p>
+        pod uvjetom da skup \(N_k(i)\) nije prazan.
+    </p>
+
+    <p>
+        Riječ je o težinskoj aritmetičkoj sredini broja
+        slušanja među odabranim susjedima. Navike slušanja
+        sličnijih korisnika imaju veći utjecaj na konačnu
+        ocjenu. Nula ovdje znači da slušanje nije zabilježeno,
+        a ne da se korisniku pjesma ne sviđa. Dobivena ocjena
+        služi za rangiranje, a ne za precizno predviđanje
+        stvarnog broja budućih slušanja.
+    </p>
+
+    <p>Algoritam se sastoji od sljedećih koraka:</p>
+
+    <ol>
+        <li>
+            Izračunamo sličnost promatranog korisnika
+            sa svim ostalim korisnicima koji imaju
+            povijest slušanja.
+        </li>
+
+        <li>Odaberemo najviše \(k\) najbližih susjeda.</li>
+
+        <li>
+            Za svaku neposlušanu pjesmu izračunamo
+            ocjenu \(s_{ij}\).
+        </li>
+
+        <li>
+            Sortiramo pjesme silazno prema dobivenim
+            ocjenama.
+        </li>
+
+        <li>
+            Preporučimo željeni broj najbolje rangiranih
+            pjesama.
+        </li>
+    </ol>
+
+    <p>
+        Ako korisnik nema povijest slušanja ili ne možemo
+        pronaći nijednog dovoljno relevantnog susjeda
+        s pozitivnom sličnošću, možemo se vratiti
+        preporučivanju prema popularnosti.
+    </p>
+
+
+    <div class="example">
+        <h4>Primjer 7. Suradničko filtriranje za Anu</h4>
+
+        <p>
+            Ponovno ćemo koristiti matricu slušanja
+            naših triju korisnika:
+        </p>
+
+        <table class="matrix-table">
+            <caption>Tablica 4. Povijest slušanja korisnika</caption>
+
+            <thead>
+                <tr>
+                    <th scope="col">Korisnik</th>
+                    <th scope="col">A</th>
+                    <th scope="col">B</th>
+                    <th scope="col">C</th>
+                    <th scope="col">D</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                <tr>
+                    <th scope="row">Ana</th>
+                    <td>8</td>
+                    <td>6</td>
+                    <td>0</td>
+                    <td>0</td>
+                </tr>
+
+                <tr>
+                    <th scope="row">Marko</th>
+                    <td>7</td>
+                    <td>5</td>
+                    <td>0</td>
+                    <td>4</td>
+                </tr>
+
+                <tr>
+                    <th scope="row">Petra</th>
+                    <td>0</td>
+                    <td>1</td>
+                    <td>9</td>
+                    <td>6</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <p>
+            Najprije računamo kosinusnu sličnost
+            između Ane i Marka:
+        </p>
+
+        \[
+            \begin{aligned}
+            w_{\text{Ana, Marko}}^{U}
+            &amp;=
+            \frac{8\cdot7+6\cdot5}
+            {\sqrt{8^2+6^2}
+             \sqrt{7^2+5^2+4^2}}\\
+            &amp;=
+            \frac{86}{10\sqrt{90}}\\
+            &amp;\approx 0{,}907.
+            \end{aligned}
+        \]
+
+        <p>
+            Na isti način računamo sličnost između
+            Ane i Petre:
+        </p>
+
+        \[
+            w_{\text{Ana, Petra}}^{U}
+            =
+            \frac{6}{10\sqrt{118}}
+            \approx 0{,}055.
+        \]
+
+        <p>
+            Dobivene vrijednosti potvrđuju ono što
+            smo mogli naslutiti već iz tablice.
+            Anine navike slušanja mnogo su sličnije
+            Markovima nego Petrinima.
+        </p>
+
+        <div class="popularity-chart">
+
+            <div class="chart-row">
+                <span>Marko</span>
+                <div class="bar-track">
+                    <div class="chart-bar" style="width: 90.7%">
+                    </div>
+                </div>
+                <span>0,907</span>
+            </div>
+
+            <div class="chart-row">
+                <span>Petra</span>
+                <div class="bar-track">
+                    <div class="chart-bar" style="width: 5.5%">
+                    </div>
+                </div>
+                <span>0,055</span>
+            </div>
+
+        </div>
+
+        <p class="chart-caption">
+            Sličnost ostalih korisnika s Anom.
+        </p>
+
+        <p>
+            Odaberimo \(k=2\), odnosno uzmimo u obzir
+            i Marka i Petru. Budući da Ana još nije
+            poslušala pjesme C i D, za njih računamo
+            ocjene za preporučivanje.
+        </p>
+
+        \[
+            s_{\text{Ana, C}}
+            \approx
+            \frac{0{,}907\cdot0+0{,}055\cdot9}
+            {0{,}907+0{,}055}
+            \approx 0{,}52.
+        \]
+
+        \[
+            s_{\text{Ana, D}}
+            \approx
+            \frac{0{,}907\cdot4+0{,}055\cdot6}
+            {0{,}907+0{,}055}
+            \approx 4{,}11.
+        \]
+
+        <p>
+            Iako je Petra pjesmu C poslušala čak devet
+            puta, njezine navike slušanja nisu osobito
+            slične Aninima. Marko, čiji je glazbeni ukus
+            prema našoj mjeri mnogo sličniji Aninu,
+            sluša pjesmu D. Zbog toga će algoritam Ani
+            najprije preporučiti <strong>pjesmu D</strong>.
+        </p>
+
+    </div>
+
+
+    <h3>5.3. Suradničko filtriranje na temelju pjesama</h3>
+
+    <p>
+        Umjesto traženja sličnosti među korisnicima,
+        možemo promatrati koje pjesme često slušaju
+        isti korisnici. Na toj se ideji temelji
+        suradničko filtriranje na temelju stavki,
+        koje su detaljno istražili Sarwar i suradnici
+        <a href="#ref-sarwar">[7]</a>.
+    </p>
+
+    <p>
+        Dok smo u prethodnom pristupu uspoređivali
+        retke matrice \(R\), sada ćemo uspoređivati
+        njezine stupce. Pjesmu \(j\) predstavljamo
+        vektorom
+    </p>
+
+    \[
+        \mathbf{c}_j =
+        (r_{1j},r_{2j},\ldots,r_{mj}).
+    \]
+
+    <p>
+        Sličnost dviju pjesama \(j\) i \(l\), s
+        nenultim vektorima slušanja, tada iznosi
+    </p>
+
+    \[
+        w_{jl}^{I} =
+        \operatorname{sim}(\mathbf{c}_j,\mathbf{c}_l).
+    \]
+
+    <div class="example">
+        <h4>Primjer 8. Sličnost pjesama A i B</h4>
+
+        <p>
+            Iz naše matrice slušanja dobivamo vektore
+        </p>
+
+        \[
+            \mathbf{c}_A=(8,7,0),
+            \qquad
+            \mathbf{c}_B=(6,5,1).
+        \]
+
+        <p>
+            Njihova kosinusna sličnost iznosi
+        </p>
+
+        \[
+            \begin{aligned}
+            w_{AB}^{I}
+            &amp;=
+            \frac{8\cdot6+7\cdot5+0\cdot1}
+            {\sqrt{8^2+7^2}
+             \sqrt{6^2+5^2+1^2}}\\
+            &amp;=
+            \frac{83}{\sqrt{113}\sqrt{62}}\\
+            &amp;\approx 0{,}992.
+            \end{aligned}
+        \]
+
+        <p>
+            Pjesme A i B imaju vrlo visoku sličnost jer
+            ih uglavnom slušaju isti korisnici u sličnim
+            omjerima. Kada bismo imali korisnika koji
+            sluša pjesmu A, ali još nije poslušao pjesmu B,
+            pjesma B bila bi dobar kandidat za preporuku.
+        </p>
+    </div>
+
+    <p>
+        Važno je razlikovati ovaj pristup od
+        preporučivanja na temelju sadržaja. U oba
+        slučaja tražimo sličnosti među pjesmama,
+        ali ih određujemo na različite načine.
+        Kod preporučivanja na temelju sadržaja
+        uspoređujemo glazbene značajke, dok kod
+        suradničkog filtriranja uspoređujemo
+        navike slušanja korisnika.
+    </p>
+
+    <p>
+        Dvije pjesme stoga ne moraju zvučati slično
+        da bi ih suradničko filtriranje prepoznalo
+        kao slične. Dovoljno je da ih slušaju
+        korisnici sa sličnim obrascima slušanja.
+    </p>
+
+
+    <p>
+        Sličnost dviju pjesama sama po sebi još nije preporuka. Za svaku
+        neposlušanu pjesmu \(j\) tražimo najviše \(k\) najsličnijih
+        pjesama koje je korisnik \(i\) već poslušao. Taj skup označimo
+        s \(N_k(i,j)\). U njega uključujemo samo pjesme s nenultim
+        vektorom slušanja i pozitivnom sličnošću prema pjesmi \(j\).
+    </p>
+    <div class="definition">
+        <h4>Ocjena na temelju sličnih pjesama</h4>
+        \[
+            s_{ij}^{I}=
+            \frac{\sum_{l\in N_k(i,j)}w_{jl}^{I}r_{il}}
+            {\sum_{l\in N_k(i,j)}w_{jl}^{I}},
+        \]
+        <p>
+            gdje je \(w_{jl}^{I}\) kosinusna sličnost pjesama \(j\) i \(l\),
+            a \(r_{il}\) broj slušanja pjesme \(l\) korisnika \(i\).
+            Formula vrijedi kada je skup susjeda neprazan. Prilagođena je
+            implicitnim podacima prema ideji težinskog predviđanja iz rada
+            Sarwara i suradnika <a href="#ref-sarwar">[7]</a>.
+        </p>
+    </div>
+    <p>
+        Za svaku neposlušanu pjesmu izračunamo sličnosti s prethodno
+        poslušanim pjesmama, odaberemo susjede, izračunamo ocjenu i na
+        kraju sortiramo pjesme silazno. Ako pjesma nema nijednog takvog
+        susjeda, ne dodjeljujemo joj ocjenu ovom metodom. Ako nema valjanih
+        kandidata, možemo se vratiti preporučivanju prema popularnosti.
+    </p>
+    <div class="example">
+        <h4>Primjer 9. Preporuka Ani na temelju sličnosti pjesama</h4>
+        <p>
+            Ana je slušala pjesme A i B. Za \(k=2\) uspoređujemo ih s
+            pjesmama C i D. Iz stupaca matrice \(R\) dobivamo
+        </p>
+        \[
+            \mathbf{c}_C=(0,0,9),\qquad \mathbf{c}_D=(0,4,6).
+        \]
+        <table class="matrix-table">
+            <caption>Tablica 5. Kosinusne sličnosti pjesama</caption>
+            <thead>
+                <tr><th scope="col">Kandidat</th><th scope="col">A</th><th scope="col">B</th></tr>
+            </thead>
+            <tbody>
+                <tr><th scope="row">C</th><td>0</td><td>0,127</td></tr>
+                <tr><th scope="row">D</th><td>0,365</td><td>0,458</td></tr>
+            </tbody>
+        </table>
+        <p>
+            Primjerice, \(w_{DB}^{I}=26/(\sqrt{52}\sqrt{62})\approx 0{,}458\).
+            Za pjesmu C jedini je susjed s pozitivnom sličnošću pjesma B,
+            dok za pjesmu D koristimo obje pjesme:
+        </p>
+        \[
+            \begin{aligned}
+            s_{\text{Ana},C}^{I}&amp;=\frac{w_{CB}^{I}\cdot 6}{w_{CB}^{I}}=6,\\
+            s_{\text{Ana},D}^{I}&amp;=\frac{w_{DA}^{I}\cdot 8+w_{DB}^{I}\cdot 6}
+            {w_{DA}^{I}+w_{DB}^{I}}\approx 6{,}887.
+            \end{aligned}
+        \]
+        <p>
+            Pjesma D ponovno je na prvom mjestu. Uočimo, međutim, da jedna
+            slabo slična pjesma može dati visoku ocjenu ako je jedini susjed,
+            kao u slučaju pjesme C. To je ograničenje ovog jednostavnog
+            težinskog prosjeka, pa u praksi možemo tražiti veći broj
+            zajedničkih slušanja ili postaviti prag sličnosti.
+        </p>
+    </div>
+    
+
+    <h3>5.4. Prednosti i nedostaci</h3>
+
+    <p>
+        Velika je prednost suradničkog filtriranja to
+        što ne zahtijeva analizu samih zvučnih zapisa.
+        Osim toga, može otkriti povezanost među pjesmama
+        koje pripadaju različitim žanrovima i koje
+        preporučivanje na temelju sadržaja možda
+        ne bi povezalo.
+    </p>
+
+    <p>
+        Međutim, ako se novi korisnik tek pridružio
+        sustavu, nemamo dovoljno podataka da bismo
+        pronašli korisnike sličnog glazbenog ukusa.
+        Sličan problem nastaje kada se u sustav doda
+        nova pjesma koju još nitko nije poslušao.
+        Ovaj problem nazivamo
+        <strong>problemom hladnog početka</strong>
+        (engl. <i>cold start problem</i>).
+    </p>
+
+    <p>
+        Dodatnu poteškoću predstavlja rijetkost matrice
+        korisnik–pjesma. Ako korisnici imaju vrlo malo
+        zajedničkih slušanja, teško je pouzdano
+        procijeniti njihovu međusobnu sličnost.
+    </p>
+
+    <p>
+        Dosad smo sličnosti među korisnicima i pjesmama određivali
+        izravnom usporedbom njihovih vektora slušanja. U sljedećem
+        ćemo poglavlju razmotriti metodu koja pokušava pronaći
+        obrasce koji nisu odmah vidljivi u tim vektorima –
+        faktorizaciju matrica.
+    </p>
+
+</section>
+
+<!-- 6. Faktorizacija matrica -->
+
+<section id="faktorizacija">
+    <h2>6. Faktorizacija matrica</h2>
+
+    <p>
+        Pretpostavimo da dvije osobe imaju vrlo sličan
+        glazbeni ukus, ali rijetko slušaju iste pjesme.
+        Možda slušaju različite izvođače čija glazba ima
+        slična obilježja. Ako bismo uspoređivali samo njihove
+        vektore slušanja, mogli bismo zaključiti da nemaju
+        mnogo toga zajedničkog.
+    </p>
+
+    <p>
+        Postavlja se pitanje možemo li iz povijesti slušanja
+        otkriti neke obrasce koji nisu odmah vidljivi u
+        matrici korisnik–pjesma. Jedan od načina na koji to
+        možemo postići jest
+        <strong>faktorizacija matrica</strong>
+        (engl. <i>matrix factorization</i>).
+        Riječ je o pristupu suradničkom filtriranju koji
+        korisnike i pjesme predstavlja pomoću skrivenih
+        čimbenika <a href="#ref-hu">[3]</a>.
+    </p>
+
+
+    <h3>6.1. Ideja faktorizacije matrica</h3>
+
+    <p>
+        Zamislimo da glazbeni ukus korisnika možemo opisati
+        pomoću nekoliko čimbenika, primjerice sklonosti
+        energičnoj ili akustičnoj glazbi. Na sličan način
+        mogli bismo opisati i pjesme te procijeniti koliko
+        pojedina pjesma odgovara korisniku.
+    </p>
+
+    <p>
+        Kod faktorizacije matrica takve čimbenike ne
+        određujemo unaprijed, nego ih algoritam pokušava
+        naučiti iz podataka. Zbog toga ih nazivamo
+        <strong>skrivenim čimbenicima</strong>
+        (engl. <i>latent factors</i>). Oni ne moraju imati
+        jasno glazbeno značenje koje možemo jednostavno
+        protumačiti.
+    </p>
+
+    <p>
+        Neka imamo \(m\) korisnika, \(n\) pjesama i
+        \(f\) skrivenih čimbenika, pri čemu je u pravilu
+        \(f\) mnogo manji od \(m\) i \(n\).
+        Definiramo dvije matrice:
+    </p>
+
+    \[
+        U\in\mathbb{R}^{m\times f},
+        \qquad
+        V\in\mathbb{R}^{n\times f}.
+    \]
+
+    <ul>
+        <li>
+            \(i\)-ti redak matrice \(U\) jest \(\mathbf{u}_i^T\),
+            pri čemu je \(\mathbf{u}_i\in\mathbb{R}^{f}\) stupčani
+            vektor koji predstavlja korisnika \(i\).
+        </li>
+
+        <li>
+            \(j\)-ti redak matrice \(V\) jest \(\mathbf{v}_j^T\),
+            pri čemu je \(\mathbf{v}_j\in\mathbb{R}^{f}\) stupčani
+            vektor koji predstavlja pjesmu \(j\).
+        </li>
+    </ul>
+
+    <p>
+        Množenjem tih matrica dobivamo matricu predviđenih
+        korisničkih preferencija:
+    </p>
+
+    \[
+        \widehat{P}=UV^T\in\mathbb{R}^{m\times n}.
+    \]
+
+    <p>
+        Predviđenu sklonost korisnika \(i\) prema pjesmi
+        \(j\) računamo skalarnim produktom njihovih vektora:
+    </p>
+
+    \[
+        \hat{p}_{ij}
+        =
+        \mathbf{u}_i\cdot\mathbf{v}_j
+        =
+        \sum_{l=1}^{f}u_{il}v_{jl}.
+    \]
+
+    <p>
+        Što je dobivena vrijednost veća, to će pjesma
+        biti bolje rangirana među preporukama za
+        promatranog korisnika. Ta vrijednost nije vjerojatnost
+        i ne mora pripadati intervalu [0,1].
+    </p>
+
+
+    <p>
+        Budući da su stupci matrice \(UV^T\) linearne kombinacije
+        stupaca matrice \(U\), vrijedi
+    </p>
+    \[
+        \operatorname{rank}(\widehat P)\leq f.
+    \]
+    <p>
+        Zato govorimo o aproksimaciji niskog ranga. Umjesto pohranjivanja
+        svih \(mn\) predviđenih preferencija možemo pohraniti \(f(m+n)\)
+        elemenata faktorskih matrica i po potrebi računati njihove
+        skalarne produkte. Ušteda je značajna kada je \(f\) dovoljno mali.
+        Ne aproksimiramo izravno broj slušanja, nego matricu binarnih
+        preferencija koju ćemo sada definirati.
+    </p>
+
+    <h3>6.2. Učenje skrivenih čimbenika</h3>
+
+    <p>
+        Kako odrediti vrijednosti elemenata matrica
+        \(U\) i \(V\)? Budući da unaprijed ne poznajemo
+        skrivene čimbenike, potrebno ih je pronaći
+        na temelju postojeće matrice slušanja \(R\).
+    </p>
+
+    <p>
+        Pritom se javlja problem koji smo već spomenuli
+        kod implicitnih povratnih informacija. Ako je
+        korisnik neku pjesmu poslušao deset puta,
+        ne možemo sa sigurnošću tvrditi da mu se ona
+        sviđa dvostruko više od pjesme koju je poslušao
+        pet puta.
+    </p>
+
+    <p>
+        Hu, Koren i Volinsky <a href="#ref-hu">[3]</a>
+        zato razlikuju procjenu korisničke preferencije
+        i pouzdanost te procjene.
+    </p>
+
+    <p>
+        Preferenciju korisnika \(i\) prema pjesmi \(j\)
+        predstavljamo binarnom vrijednošću:
+    </p>
+
+    \[
+        p_{ij}=
+        \begin{cases}
+            1, &amp; r_{ij}>0,\\
+            0, &amp; r_{ij}=0.
+        \end{cases}
+    \]
+
+    <p>
+        Veći broj slušanja ne mora značiti veću
+        sklonost pjesmi, ali može povećati našu
+        sigurnost u procjenu korisnikove preferencije.
+        Zbog toga uvodimo težinu pouzdanosti:
+    </p>
+
+    \[
+        c_{ij}=1+\beta r_{ij},
+    \]
+
+    <p>
+        gdje je \(\beta>0\) parametar kojim određujemo
+        koliko broj slušanja utječe na pouzdanost
+        procjene.
+    </p>
+
+    <p>
+        Vrijednost \(p_{ij}=0\) ne znači da se pjesma
+        korisniku ne sviđa. Ona samo označava da
+        slušanje te pjesme nije zabilježeno.
+        Takvim procjenama pridružujemo manju težinu.
+    </p>
+
+    <div class="example">
+        <h4>Primjer 10. Binarne preferencije i pouzdanost</h4>
+        <p>
+            Za našu matricu slušanja i parametar \(\beta=1\) dobivamo
+            matricu preferencija \(P=(p_{ij})\) i matricu težina
+            \(C=(c_{ij})\):
+        </p>
+        \[
+            P=\begin{pmatrix}1&amp;1&amp;0&amp;0\\1&amp;1&amp;0&amp;1\\0&amp;1&amp;1&amp;1\end{pmatrix},
+            \qquad
+            C=\begin{pmatrix}9&amp;7&amp;1&amp;1\\8&amp;6&amp;1&amp;5\\1&amp;2&amp;10&amp;7\end{pmatrix}.
+        \]
+        <p>
+            Za Anu i pjesmu A vrijedi \(p_{11}=1\) i \(c_{11}=9\),
+            dok za pjesmu C vrijedi \(p_{13}=0\) i \(c_{13}=1\).
+            Pogreška pri procjeni prve preferencije ima veću težinu
+            u funkciji gubitka. Težine nisu vjerojatnosti.
+        </p>
+    </div>
+
+    <p>
+        Cilj nam je pronaći matrice \(U\) i \(V\)
+        koje što bolje opisuju procijenjene preferencije korisnika.
+        U tu svrhu definiramo funkciju gubitka. U zbroj uključujemo
+        sve parove korisnika i pjesama, pa i one bez zabilježenog
+        slušanja, ali s manjom težinom.
+    </p>
+
+    <div class="definition">
+        <h4>Funkcija gubitka</h4>
+
+        \[
+            L(U,V)=
+            \sum_{i=1}^{m}\sum_{j=1}^{n}
+            c_{ij}
+            (p_{ij}-\mathbf{u}_i\cdot\mathbf{v}_j)^2
+            +
+            \lambda
+            \left(
+                \sum_{i=1}^{m}\|\mathbf{u}_i\|_2^2
+                +
+                \sum_{j=1}^{n}\|\mathbf{v}_j\|_2^2
+            \right).
+        \]
+
+        <p>Funkcija se sastoji od dvaju dijelova:</p>
+
+        <ul>
+            <li>
+                Prvi dio mjeri odstupanje predviđenih
+                preferencija od vrijednosti \(p_{ij}\),
+                uzimajući u obzir njihovu pouzdanost.
+            </li>
+
+            <li>
+                Drugi dio nazivamo
+                <strong>regularizacijom</strong>.
+                Njime ograničavamo rast vrijednosti
+                skrivenih čimbenika i smanjujemo
+                mogućnost pretjerane prilagodbe modela
+                podacima za učenje.
+                Parametar \(\lambda>0\) određuje
+                jačinu regularizacije.
+            </li>
+        </ul>
+    </div>
+
+    <p>
+        Problem pronalaženja skrivenih čimbenika
+        sada smo sveli na matematički optimizacijski
+        problem:
+    </p>
+
+    \[
+        \min_{U,V} L(U,V).
+    \]
+
+
+    <h3>6.3. Algoritam izmjeničnih najmanjih kvadrata</h3>
+
+    <p>
+        Jedna od metoda kojom možemo minimizirati
+        prethodno definiranu funkciju jest
+        <strong>metoda izmjeničnih najmanjih kvadrata</strong>
+        (engl. <i>alternating least squares</i>, ALS).
+    </p>
+
+    <p>
+        Istodobno određivanje elemenata obiju matrica
+        predstavlja složen optimizacijski problem.
+        Međutim, ako jednu matricu privremeno
+        smatramo poznatom, određivanje druge svodi
+        se na jednostavniji problem najmanjih kvadrata.
+    </p>
+
+    <p>Osnovni koraci algoritma su:</p>
+
+    <ol>
+        <li>
+            Matrice \(U\) i \(V\) inicijaliziramo malim
+            slučajnim vrijednostima.
+        </li>
+
+        <li>
+            Fiksiramo matricu \(V\) i odredimo matricu
+            \(U\) koja minimizira funkciju gubitka.
+        </li>
+
+        <li>
+            Fiksiramo novodobivenu matricu \(U\)
+            i na isti način odredimo matricu \(V\).
+        </li>
+
+        <li>
+            Ponavljamo prethodna dva koraka dok se
+            vrijednost funkcije gubitka ne prestane
+            znatno mijenjati ili dok ne dosegnemo
+            zadani broj iteracija.
+        </li>
+    </ol>
+
+    <p>
+        U svakom koraku minimiziramo funkciju gubitka
+        s obzirom na jednu matricu, pa se njezina
+        vrijednost ne povećava. Ipak, postupak ne
+        jamči pronalazak globalnog minimuma.
+    </p>
+
+    <p>
+        Nakon završetka algoritma možemo izračunati
+        predviđene preferencije za pjesme koje
+        korisnik još nije poslušao i preporučiti
+        one s najvećim vrijednostima.
+    </p>
+
+
+    <h4>Izvod formule za ažuriranje vektora korisnika</h4>
+    <p>
+        Pogledajmo detaljnije što se računa u drugom koraku ALS-a.
+        Fiksirajmo matricu \(V\) i promatrajmo korisnika \(i\).
+        Uvedimo stupčani vektor binarnih preferencija i dijagonalnu
+        matricu težina:
+    </p>
+    \[
+        \mathbf{b}_i=(p_{i1},\ldots,p_{in})^T\in\mathbb{R}^{n},
+        \qquad C_i=\operatorname{diag}(c_{i1},\ldots,c_{in}).
+    \]
+    <p>
+        Oznaku \(\mathbf{b}_i\) koristimo kako je ne bismo zamijenili
+        s korisničkim profilom iz četvrtog poglavlja. Dio funkcije
+        gubitka koji ovisi o vektoru \(\mathbf{u}_i\) glasi
+    </p>
+    \[
+        L_i(\mathbf{u}_i)=
+        (\mathbf{b}_i-V\mathbf{u}_i)^T C_i
+        (\mathbf{b}_i-V\mathbf{u}_i)+\lambda\mathbf{u}_i^T\mathbf{u}_i.
+    \]
+    <p>
+        Množenjem izraza i korištenjem simetričnosti matrice \(C_i\)
+        dobivamo kvadratnu funkciju:
+    </p>
+    \[
+        \begin{aligned}
+        L_i(\mathbf{u}_i)&amp;=\mathbf{b}_i^TC_i\mathbf{b}_i
+        -2\mathbf{u}_i^TV^TC_i\mathbf{b}_i\\
+        &amp;\quad+\mathbf{u}_i^T(V^TC_iV+\lambda I_f)\mathbf{u}_i.
+        \end{aligned}
+    \]
+    <p>
+        Ovdje je \(I_f\) jedinična matrica reda \(f\). Deriviranjem
+        s obzirom na komponente vektora \(\mathbf{u}_i\) dobivamo
+        gradijent
+    </p>
+    \[
+        \nabla L_i(\mathbf{u}_i)=
+        -2V^TC_i\mathbf{b}_i+2(V^TC_iV+\lambda I_f)\mathbf{u}_i.
+    \]
+    <p>Izjednačavanjem gradijenta s nultim vektorom slijedi</p>
+    \[
+        (V^TC_iV+\lambda I_f)\mathbf{u}_i=V^TC_i\mathbf{b}_i.
+    \]
+    <div class="theorem">
+        <h4>Propozicija 2. Jedinstvenost ALS ažuriranja</h4>
+        <p>
+            Za fiksnu matricu \(V\), pozitivne težine \(c_{ij}\) i
+            \(\lambda&gt;0\), funkcija \(L_i\) ima jedinstveni globalni
+            minimum koji se postiže u točki
+        </p>
+        \[
+            \boxed{\mathbf{u}_i=(V^TC_iV+\lambda I_f)^{-1}V^TC_i\mathbf{b}_i.}
+        \]
+        <p><strong>Dokaz.</strong> Označimo \(A_i=V^TC_iV+\lambda I_f\).
+            Za svaki nenulti vektor \(\mathbf{z}\in\mathbb{R}^f\) vrijedi
+        </p>
+        \[
+            \begin{aligned}
+            \mathbf{z}^TA_i\mathbf{z}
+            &amp;=(V\mathbf{z})^TC_i(V\mathbf{z})+\lambda\|\mathbf{z}\|_2^2\\
+            &amp;=\sum_{j=1}^{n}c_{ij}(\mathbf{v}_j^T\mathbf{z})^2
+            +\lambda\|\mathbf{z}\|_2^2 &gt;0.
+            \end{aligned}
+        \]
+        <p>
+            Stoga je \(A_i\) pozitivno definitna i invertibilna. Hesseova
+            matrica funkcije \(L_i\) jest \(2A_i\), pa je funkcija strogo
+            konveksna. Njezin jedini stacionarni vektor, dobiven rješavanjem
+            prethodnog linearnog sustava, ujedno je jedinstveni globalni
+            minimum. \(\square\)
+        </p>
+    </div>
+    <p>
+        Analogno, ako fiksiramo \(U\), za pjesmu \(j\) uvedemo
+        \(D_j=\operatorname{diag}(c_{1j},\ldots,c_{mj})\) i stupčani
+        vektor \(\mathbf{q}_j=(p_{1j},\ldots,p_{mj})^T\). Dobivamo
+    </p>
+    \[
+        \mathbf{v}_j=(U^TD_jU+\lambda I_f)^{-1}U^TD_j\mathbf{q}_j.
+    \]
+    <p>
+        Ove dvije formule odgovaraju jednadžbama (4) i (5) iz rada
+        Hua, Korena i Volinskog <a href="#ref-hu">[3]</a>, uz naše
+        oznake. U programu nije potrebno izračunavati inverz matrice:
+        stabilnije je izravno riješiti linearni sustav reda \(f\).
+        Iako svako pojedino ažuriranje ima jedinstveno rješenje,
+        zajednički problem nije konveksan u obje matrice istodobno.
+        Zbog toga rezultat ALS-a može ovisiti o inicijalizaciji.
+    </p>
+   
+
+    <h3>6.4. Primjer preporučivanja</h3>
+
+    <div class="example">
+        <h4>Primjer 11. Jedan korak ALS-a i preporuka za Anu</h4>
+        <p>
+            Koristimo matricu slušanja iz drugog poglavlja. Odaberimo
+            \(f=2\), \(\beta=1\) i \(\lambda=1\). Radi lakšeg praćenja
+            računa, umjesto slučajne početne matrice uzmimo
+        </p>
+        \[
+            V^{(0)}=\begin{pmatrix}1&amp;0\\1&amp;1\\0&amp;1\\1&amp;0\end{pmatrix}.
+        \]
+        <p>
+            Za Anu je \(\mathbf{b}_1=(1,1,0,0)^T\), a
+            \(C_1=\operatorname{diag}(9,7,1,1)\). Uvrštavanjem u
+            izvedenu formulu dobivamo sustav
+        </p>
+        \[
+            \underbrace{\begin{pmatrix}18&amp;7\\7&amp;9\end{pmatrix}}_{V^{(0)T}C_1V^{(0)}+I_2}
+            \mathbf{u}_1^{(1)}=
+            \underbrace{\begin{pmatrix}16\\7\end{pmatrix}}_{V^{(0)T}C_1\mathbf{b}_1}.
+        \]
+        <p>Rješavanjem sustava dobivamo novi vektor za Anu:</p>
+        \[
+            \mathbf{u}_1^{(1)}=\begin{pmatrix}95/113\\14/113\end{pmatrix}
+            \approx\begin{pmatrix}0{,}841\\0{,}124\end{pmatrix}.
+        \]
+        <p>
+            Na isti način ažuriramo ostale korisnike, zatim sve pjesme.
+            Nakon deset potpunih iteracija (ažuriranje korisnika i pjesama
+            čini jednu iteraciju), numeričkim rješavanjem sustava dobivamo
+            sljedeću matricu predviđenih preferencija:
+        </p>
+        \[
+            \widehat{P}\approx
+            \begin{pmatrix}
+                0{,}946&amp;0{,}867&amp;-0{,}007&amp;0{,}544\\
+                0{,}926&amp;1{,}027&amp;0{,}291&amp;0{,}796\\
+                0{,}245&amp;0{,}774&amp;0{,}916&amp;0{,}957
+            \end{pmatrix}.
+        \]
+        <p>
+            U prvom retku nalaze se Anine ocjene. Pjesme A i B već je
+            poslušala, pa uspoređujemo samo ocjene preostalih pjesama.
+            Predviđena preferencija za pjesmu D iznosi približno 0,544,
+            a za pjesmu C približno −0,007. Zato ćemo Ani najprije
+            preporučiti <strong>pjesmu D</strong>.
+        </p>
+        <p>
+            Ovaj je rezultat izračunan za navedene početne vrijednosti i
+            parametre. Negativna ocjena nije vjerojatnost niti dokaz da
+            se Ani pjesma ne sviđa; služi samo za rangiranje kandidata.
+        </p>
+    </div>
+
+    <p>
+        Faktorizacija matrica omogućuje nam da velik
+        broj korisnika i pjesama predstavimo pomoću
+        manjeg broja skrivenih čimbenika te tako
+        otkrijemo povezanosti koje nisu odmah vidljive
+        iz same matrice slušanja.
+    </p>
+
+    <p>
+        Nedostatak ove metode jest složeniji postupak
+        učenja modela, kao i činjenica da skrivene
+        čimbenike nije uvijek jednostavno protumačiti.
+        Budući da se metoda oslanja na podatke o
+        interakcijama, problem hladnog početka
+        i dalje ostaje prisutan.
+    </p>
+
+</section>
+
+<!-- 7. Hibridni sustavi -->
+
+<section id="hibridni">
+    <h2>7. Hibridni sustavi za preporučivanje</h2>
+
+    <p>
+        Dosad smo vidjeli da svaki od opisanih pristupa
+        preporučivanju ima određene prednosti, ali i
+        nedostatke. Preporučivanje na temelju sadržaja
+        može pronaći pjesme sličnog zvuka, ali pritom
+        može zanemariti zanimljive pjesme drugačijih
+        glazbenih obilježja. S druge strane, suradničko
+        filtriranje može otkriti takve povezanosti,
+        ali zahtijeva dovoljno podataka o slušanju.
+    </p>
+
+    <p>
+        Zašto onda ne bismo iskoristili obje metode?
+        Sustave koji kombiniraju dva ili više pristupa
+        preporučivanju nazivamo
+        <strong>hibridnim sustavima</strong>
+        (engl. <i>hybrid recommender systems</i>).
+        Njihova je osnovna ideja iskoristiti prednosti
+        pojedinih metoda i tako ublažiti njihove
+        nedostatke.
+    </p>
+
+    <p>
+        Primjena takvih sustava u glazbi posebno je
+        zanimljiva pri automatskom nadopunjavanju
+        popisa pjesama. Vall i suradnici
+        <a href="#ref-vall">[8]</a> istražuju kako se
+        kombiniranjem značajki pjesama i obrazaca
+        zajedničkog pojavljivanja pjesama na popisima
+        mogu poboljšati preporuke.
+    </p>
+
+
+    <h3>7.1. Kombiniranje ocjena preporučivanja</h3>
+
+    <p>
+        Jedan od najjednostavnijih načina izgradnje
+        hibridnog sustava jest kombiniranje ocjena
+        dobivenih različitim algoritmima.
+    </p>
+
+    <p>
+        Označimo sa \(s_{ij}^{CB}\) ocjenu dobivenu
+        preporučivanjem na temelju sadržaja (običan korisnički profil
+        iz poglavlja 4.3.), a sa \(s_{ij}^{CF}\) ocjenu dobivenu
+        suradničkim filtriranjem na temelju korisnika iz poglavlja 5.2.,
+        za korisnika \(i\) i pjesmu \(j\). Hibridni sustav može uključiti
+        i faktorizaciju matrica, ali ovdje kombiniramo samo ove dvije
+        metode radi jednostavnosti.
+    </p>
+
+    <p>
+        Prije kombiniranja potrebno je obratiti pozornost
+        na raspon vrijednosti tih ocjena. Kosinusna
+        sličnost u našem primjeru poprima vrijednosti
+        između 0 i 1, dok ocjena dobivena suradničkim
+        filtriranjem može biti veća od 1 jer se temelji
+        na broju slušanja.
+    </p>
+
+    <p>
+        Kako jedna metoda ne bi imala veći utjecaj samo
+        zbog većih brojčanih vrijednosti, ocjene ćemo
+        svesti na usporedivu ljestvicu. U našem modelu
+        ocjene suradničkog filtriranja podijelit ćemo
+        najvećim brojem slušanja u matrici \(R\).
+    </p>
+
+    \[
+        \widetilde{s}_{ij}^{CF}
+        =
+        \frac{s_{ij}^{CF}}{M},
+        \qquad
+        M=\max_{i,j}r_{ij},
+    \]
+
+    <p>
+        pri čemu pretpostavljamo da je \(M>0\).
+        Budući da smo ocjene suradničkog filtriranja
+        definirali kao težinske aritmetičke sredine
+        broja slušanja, ovim postupkom dobivamo
+        vrijednosti iz intervala \([0,1]\).
+    </p>
+
+    <p>
+        Isti raspon ne znači nužno da su ocjene jednako raspoređene,
+        niti da predstavljaju vjerojatnosti. Odabrana normalizacija
+        jednostavan je način kombiniranja upravo ovih dvaju modela.
+        Ako neka metoda ne može izračunati valjanu ocjenu, možemo
+        koristiti drugu dostupnu metodu, a ako obje ne daju rezultat,
+        preporučivanje prema popularnosti.
+    </p>
+
+    <div class="definition">
+        <h4>Hibridna ocjena</h4>
+
+        <p>
+            Konačnu ocjenu pjesme u našem hibridnom
+            modelu računamo kao težinsku aritmetičku
+            sredinu ocjena dviju metoda:
+        </p>
+
+        \[
+            s_{ij}^{H}
+            =
+            \alpha\widetilde{s}_{ij}^{CF}
+            +(1-\alpha)s_{ij}^{CB},
+        \]
+
+        <p>
+            gdje je \(\alpha\in[0,1]\) parametar kojim
+            određujemo relativnu važnost pojedine metode.
+        </p>
+    </div>
+
+    <ul>
+        <li>
+            Za \(\alpha=0\) koristimo isključivo
+            preporučivanje na temelju sadržaja.
+        </li>
+
+        <li>
+            Za \(\alpha=1\) koristimo isključivo
+            suradničko filtriranje.
+        </li>
+
+        <li>
+            Za \(\alpha=0{,}5\) objema normaliziranim
+            ocjenama pridružujemo jednaku težinu.
+        </li>
+    </ul>
+
+    <p>
+        Promjenom parametra \(\alpha\) možemo utjecati
+        na konačan poredak preporučenih pjesama.
+        U stvarnim sustavima odgovarajuće težine možemo
+        odrediti eksperimentalno, uspoređivanjem
+        kvalitete dobivenih preporuka.
+    </p>
+
+
+    <h3>7.2. Primjer hibridnog preporučivanja</h3>
+
+    <div class="example">
+        <h4>Primjer 12. Kombiniranje preporuka za Anu</h4>
+
+        <p>
+            Prisjetimo se rezultata koje smo dobili
+            u prethodnim poglavljima za pjesme C i D,
+            koje Ana još nije poslušala.
+        </p>
+
+        <table class="matrix-table">
+            <caption>
+                Tablica 6. Ocjene pjesama dobivene različitim metodama
+            </caption>
+
+            <thead>
+                <tr>
+                    <th scope="col">Pjesma</th>
+                    <th scope="col">Na temelju sadržaja</th>
+                    <th scope="col">Suradničko filtriranje</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                <tr>
+                    <th scope="row">C</th>
+                    <td>0,380</td>
+                    <td>0,52</td>
+                </tr>
+
+                <tr>
+                    <th scope="row">D</th>
+                    <td>0,813</td>
+                    <td>4,11</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <p>
+            Najveći broj slušanja u našoj matrici
+            iznosi 9, pa ocjene suradničkog filtriranja
+            normaliziramo dijeljenjem s 9:
+        </p>
+
+        \[
+            \widetilde{s}_{\text{Ana,C}}^{CF}
+            \approx\frac{0{,}52}{9}
+            \approx0{,}058,
+        \]
+
+        \[
+            \widetilde{s}_{\text{Ana,D}}^{CF}
+            \approx\frac{4{,}11}{9}
+            \approx0{,}457.
+        \]
+
+        <p>
+            Odaberimo \(\alpha=0{,}5\).
+            Konačne ocjene pjesama tada iznose
+        </p>
+
+        \[
+            \begin{aligned}
+            s_{\text{Ana,C}}^{H}
+            &amp;\approx
+            0{,}5\cdot0{,}058+
+            0{,}5\cdot0{,}380\\
+            &amp;=0{,}219,
+            \end{aligned}
+        \]
+
+        \[
+            \begin{aligned}
+            s_{\text{Ana,D}}^{H}
+            &amp;\approx
+            0{,}5\cdot0{,}457+
+            0{,}5\cdot0{,}813\\
+            &amp;=0{,}635.
+            \end{aligned}
+        \]
+
+        <div class="popularity-chart">
+
+            <div class="chart-row">
+                <span>Pjesma D</span>
+                <div class="bar-track">
+                    <div class="chart-bar"
+                         style="width: 63.5%">
+                    </div>
+                </div>
+                <span>0,635</span>
+            </div>
+
+            <div class="chart-row">
+                <span>Pjesma C</span>
+                <div class="bar-track">
+                    <div class="chart-bar"
+                         style="width: 21.9%">
+                    </div>
+                </div>
+                <span>0,219</span>
+            </div>
+
+        </div>
+
+        <p class="chart-caption">
+            Konačne ocjene hibridnog sustava.
+        </p>
+
+        <p>
+            Hibridni sustav Ani će preporučiti pjesmu D.
+            U našem se primjeru obje metode slažu oko
+            toga koja je pjesma bolji izbor. Međutim,
+            kada metode daju različite preporuke,
+            odabir parametra \(\alpha\) može promijeniti
+            konačan rezultat.
+        </p>
+    </div>
+
+
+    <div class="example">
+        <h4>Primjer 13. Kada se dvije metode ne slažu</h4>
+        <p>
+            U dosadašnjem primjeru obje metode daju prednost pjesmi D.
+            Da bismo vidjeli zašto je izbor težine važan, promotrimo
+            zaseban ilustrativni primjer s dvjema pjesmama X i Y.
+        </p>
+        <table class="matrix-table">
+            <caption>Tablica 7. Zamišljene normalizirane ocjene pjesama</caption>
+            <thead>
+                <tr><th scope="col">Pjesma</th><th scope="col">Sadržaj</th><th scope="col">Suradničko filtriranje</th></tr>
+            </thead>
+            <tbody>
+                <tr><th scope="row">X</th><td>0,90</td><td>0,30</td></tr>
+                <tr><th scope="row">Y</th><td>0,40</td><td>0,95</td></tr>
+            </tbody>
+        </table>
+        <p>Hibridne ocjene kao funkcije parametra \(\alpha\) glase</p>
+        \[
+            \begin{aligned}
+            s_X^H(\alpha)&amp;=0{,}90-0{,}60\alpha,\\
+            s_Y^H(\alpha)&amp;=0{,}40+0{,}55\alpha.
+            \end{aligned}
+        \]
+        <p>
+            Zanima nas vrijednost parametra za koju su obje pjesme
+            jednako rangirane. Izjednačavanjem ocjena dobivamo
+        </p>
+        \[
+            0{,}90-0{,}60\alpha=0{,}40+0{,}55\alpha,
+            \qquad \alpha=\frac{10}{23}\approx0{,}435.
+        \]
+        <figure style="margin: 20px 0;">
+            <svg viewBox="0 0 480 280" role="img" aria-labelledby="hybrid-graph-title hybrid-graph-desc" style="width: 100%; max-width: 520px; height: auto; display: block; margin: auto; font-family: Arial, sans-serif;">
+                <title id="hybrid-graph-title">Hibridne ocjene ovisno o parametru alfa</title>
+                <desc id="hybrid-graph-desc">Ocjena pjesme X pada s 0,90 na 0,30, a ocjena pjesme Y raste s 0,40 na 0,95. Pravci se sijeku pri alfa jednako 10 kroz 23.</desc>
+                <g stroke="#404040" stroke-width="1">
+                    <path d="M58 25 H440 M58 77.5 H440 M58 130 H440 M58 182.5 H440 M58 235 H440"/>
+                    <path d="M153.5 25 V235 M249 25 V235 M344.5 25 V235 M440 25 V235"/>
+                </g>
+                <path d="M58 25 V235 H440" fill="none" stroke="#b3b3b3" stroke-width="1.5"/>
+                <g font-size="12" fill="#b3b3b3" text-anchor="end">
+                    <text x="49" y="29">1</text><text x="49" y="81.5">0,75</text><text x="49" y="134">0,50</text><text x="49" y="186.5">0,25</text><text x="49" y="239">0</text>
+                </g>
+                <g font-size="12" fill="#b3b3b3" text-anchor="middle">
+                    <text x="58" y="253">0</text><text x="153.5" y="253">0,25</text><text x="249" y="253">0,50</text><text x="344.5" y="253">0,75</text><text x="440" y="253">1</text><text x="249" y="274">Parametar α</text>
+                </g>
+                <text x="58" y="15" font-size="12" fill="#b3b3b3">Hibridna ocjena</text>
+                <path d="M58 46 L440 172" stroke="#1ed760" stroke-width="3" fill="none"/>
+                <path d="M58 151 L440 35.5" stroke="#60a5fa" stroke-width="3" fill="none"/>
+                <path d="M224.087 100.783 V235" stroke="#e5b567" stroke-width="1.5" stroke-dasharray="5 5"/>
+                <circle cx="224.087" cy="100.783" r="5" fill="#e5b567"/>
+                <text x="232" y="91" font-size="13" fill="#e5b567">α ≈ 0,435</text>
+                <text x="431" y="165" text-anchor="end" font-size="13" fill="#1ed760">X</text>
+                <text x="431" y="27" text-anchor="end" font-size="13" fill="#60a5fa">Y</text>
+            </svg>
+            <figcaption class="chart-caption">Promjena poretka pjesama ovisno o težini suradničkog filtriranja (vlastiti prikaz).</figcaption>
+        </figure>
+        <p>
+            Za \(\alpha&lt;10/23\) pjesma X ima veću ocjenu, a za
+            \(\alpha&gt;10/23\) pjesma Y. Pri jednakosti obje su jednako
+            rangirane. Izbor težine tako može promijeniti samu preporuku,
+            a ne samo brojčanu vrijednost ocjene.
+        </p>
+    </div>
+
+    <h3>7.3. Prednosti i nedostaci</h3>
+
+    <p>
+        Hibridni sustavi omogućuju nam korištenje
+        različitih izvora informacija pri stvaranju
+        preporuka. Primjerice, ako je u sustav dodana
+        nova pjesma za koju još nemamo podatke o
+        slušanju, možemo se osloniti na njezine
+        značajke. Kada prikupimo dovoljno podataka
+        o slušanju, možemo uključiti i suradničko
+        filtriranje.
+    </p>
+
+    <p>
+        Ipak, kombiniranje više metoda ne jamči
+        automatski bolje preporuke. Potrebno je
+        odabrati odgovarajuće metode, prilagoditi
+        njihove ocjene i odrediti težine koje će
+        pojedine metode imati u konačnom rezultatu.
+        Osim toga, takvi sustavi mogu biti računalno
+        zahtjevniji od pojedinačnih algoritama.
+    </p>
+
+</section>
+
+
+<!-- 8. Implementacija i demonstracija rada algoritama -->
+
+<section id="implementacija">
+    <h2>8. Implementacija i demonstracija rada algoritama</h2>
+
+    <p>
+        Kako bismo prikazali primjenu prethodno opisanih
+        matematičkih postupaka, u programskom jeziku Python
+        implementirali smo tri algoritma za preporučivanje
+        glazbe: preporučivanje na temelju sadržaja,
+        suradničko filtriranje na temelju korisnika i
+        faktorizaciju matrica pomoću ALS algoritma.
+        Za rad s vektorima i matricama koristili smo
+        biblioteku NumPy, dok smo same algoritme
+        implementirali prema formulama iz prethodnih
+        poglavlja.
+    </p>
+
+
+    <h3>8.1. Opis skupa podataka</h3>
+
+    <p>
+        Za demonstraciju rada algoritama proširili smo
+        primjer iz prethodnih poglavlja na šest korisnika
+        i deset pjesama. Riječ je o umjetno konstruiranom
+        skupu podataka koji nam omogućuje jednostavnije
+        praćenje i interpretaciju dobivenih rezultata.
+    </p>
+
+    <p>
+        Svaka je pjesma opisana četirima značajkama:
+        tempom, energičnošću, plesnošću i akustičnošću.
+        Te smo podatke pohranili u matricu značajki
+        \(X\in\mathbb{R}^{10\times4}\), dok smo povijest
+        slušanja korisnika prikazali matricom
+        \(R\in\mathbb{R}^{6\times10}\).
+    </p>
+
+    <table class="matrix-table">
+        <caption>Matrica slušanja korištena u implementaciji</caption>
+
+        <thead>
+            <tr>
+                <th>Korisnik</th>
+                <th>A</th>
+                <th>B</th>
+                <th>C</th>
+                <th>D</th>
+                <th>E</th>
+                <th>F</th>
+                <th>G</th>
+                <th>H</th>
+                <th>I</th>
+                <th>J</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            <tr>
+                <th>Ana</th>
+                <td>8</td><td>6</td><td>0</td><td>0</td>
+                <td>4</td><td>0</td><td>0</td><td>0</td>
+                <td>0</td><td>0</td>
+            </tr>
+
+            <tr>
+                <th>Marko</th>
+                <td>7</td><td>5</td><td>0</td><td>4</td>
+                <td>6</td><td>0</td><td>8</td><td>0</td>
+                <td>3</td><td>0</td>
+            </tr>
+
+            <tr>
+                <th>Petra</th>
+                <td>0</td><td>1</td><td>9</td><td>6</td>
+                <td>0</td><td>7</td><td>0</td><td>0</td>
+                <td>2</td><td>8</td>
+            </tr>
+
+            <tr>
+                <th>Luka</th>
+                <td>5</td><td>7</td><td>0</td><td>0</td>
+                <td>9</td><td>0</td><td>3</td><td>8</td>
+                <td>0</td><td>0</td>
+            </tr>
+
+            <tr>
+                <th>Mia</th>
+                <td>0</td><td>0</td><td>8</td><td>5</td>
+                <td>0</td><td>9</td><td>0</td><td>0</td>
+                <td>4</td><td>7</td>
+            </tr>
+
+            <tr>
+                <th>Ivan</th>
+                <td>3</td><td>0</td><td>0</td><td>7</td>
+                <td>0</td><td>0</td><td>5</td><td>6</td>
+                <td>8</td><td>0</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <p>
+        Podatke smo odabrali tako da korisnici imaju
+        različite glazbene preferencije, ali i određena
+        preklapanja u navikama slušanja. Cjelokupan skup
+        podataka, uključujući značajke svih deset pjesama,
+        nalazi se u datoteci
+        <a href="code/data.py">data.py</a>.
+    </p>
+
+
+    <h3>8.2. Programska implementacija</h3>
+
+    <p>
+        Programski kôd organizirali smo u nekoliko
+        datoteka kako bismo odvojili implementaciju
+        algoritama od konkretnih podataka i primjera
+        njihove upotrebe.
+    </p>
+
+    <table class="matrix-table">
+        <thead>
+            <tr>
+                <th>Datoteka</th>
+                <th>Opis</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            <tr>
+                <td>
+                    <a href="code/data.py">data.py</a>
+                </td>
+                <td>Skup podataka o pjesmama i korisnicima.</td>
+            </tr>
+
+            <tr>
+                <td>
+                    <a href="code/similarity.py">similarity.py</a>
+                </td>
+                <td>Normalizacija i matematičke mjere sličnosti.</td>
+            </tr>
+
+            <tr>
+                <td>
+                    <a href="code/content_based.py">
+                        content_based.py
+                    </a>
+                </td>
+                <td>Preporučivanje na temelju sadržaja.</td>
+            </tr>
+
+            <tr>
+                <td>
+                    <a href="code/collaborative_filtering.py">
+                        collaborative_filtering.py
+                    </a>
+                </td>
+                <td>Suradničko filtriranje na temelju korisnika.</td>
+            </tr>
+
+            <tr>
+                <td>
+                    <a href="code/matrix_factorization.py">
+                        matrix_factorization.py
+                    </a>
+                </td>
+                <td>Faktorizacija matrica pomoću ALS algoritma.</td>
+            </tr>
+
+            <tr>
+                <td>
+                    <a href="code/main.py">main.py</a>
+                </td>
+                <td>Pokretanje algoritama i ispis rezultata.</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <p>
+        Svaki algoritam kao rezultat vraća rangiranu
+        listu parova koji sadrže indeks preporučene
+        pjesme i pripadajuću ocjenu. Iz liste kandidata
+        izostavljamo pjesme koje je korisnik već
+        poslušao.
+    </p>
+
+    <p>
+        Za pokretanje programa potrebno je imati
+        instaliran Python i biblioteku NumPy.
+        Program pokrećemo iz glavne mape seminara
+        naredbama:
+    </p>
+
+    <pre><code>python -m pip install numpy
+python code/main.py</code></pre>
+
+
+    <h3>8.3. Primjer rada algoritama</h3>
+
+    <p>
+        Promotrimo ponovno korisnicu Anu, koja je
+        dosad slušala pjesme A, B i E. Želimo joj
+        preporučiti pet pjesama koje još nije
+        poslušala.
+    </p>
+
+    <h4>Preporučivanje na temelju sadržaja</h4>
+
+    <p>
+        Nakon min-max normalizacije svih značajki
+        izračunavamo težinski korisnički profil,
+        pri čemu kao težine koristimo broj slušanja
+        pojedinih pjesama. Dobivamo približno
+    </p>
+
+    \[
+        \mathbf{p}_{\text{Ana}} \approx
+        (0{,}7698;\ 0{,}9236;\ 0{,}8492;\ 0{,}0617).
+    \]
+
+    <p>
+        Dobiveni profil opisuje sklonost bržim,
+        energičnim i plesnim pjesmama s manje
+        izraženim akustičnim obilježjima.
+        Pjesme zatim rangiramo prema kosinusnoj
+        sličnosti s tim profilom.
+    </p>
+
+    <h4>Suradničko filtriranje</h4>
+
+    <p>
+        Odabirom parametra \(k=3\) pronalazimo tri
+        korisnika čije su navike slušanja najsličnije
+        Aninima. Dobivamo sljedeće vrijednosti
+        kosinusne sličnosti:
+    </p>
+
+    <table class="matrix-table">
+        <thead>
+            <tr>
+                <th>Korisnik</th>
+                <th>Kosinusna sličnost</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            <tr><td>Luka</td><td>0,7256</td></tr>
+            <tr><td>Marko</td><td>0,7240</td></tr>
+            <tr><td>Ivan</td><td>0,1647</td></tr>
+        </tbody>
+    </table>
+
+    <p>
+        Na temelju njihovih navika slušanja
+        računamo težinske ocjene neposlušanih
+        pjesama, pri čemu sličniji korisnici imaju
+        veći utjecaj na konačnu preporuku.
+    </p>
+
+    <h4>Faktorizacija matrica</h4>
+
+    <p>
+        Za faktorizaciju matrica odabrali smo tri
+        skrivena čimbenika (\(f=3\)), parametar
+        pouzdanosti \(\beta=1\) i regularizacijski
+        parametar \(\lambda=0{,}1\).
+        ALS algoritam izvršili smo kroz 20 iteracija,
+        uz fiksirano sjeme generatora slučajnih
+        brojeva radi ponovljivosti rezultata.
+    </p>
+
+    <p>
+        Tijekom izvršavanja algoritma vrijednost
+        funkcije gubitka smanjila se s približno
+        \(207{,}7061\) na \(7{,}0669\).
+    </p>
+
+    <div class="popularity-chart">
+
+        <div class="chart-row">
+            <span>Početni</span>
+
+            <div class="bar-track">
+                <div class="chart-bar"
+                     style="width: 100%">
+                </div>
+            </div>
+
+            <span>207,71</span>
+        </div>
+
+        <div class="chart-row">
+            <span>Konačni</span>
+
+            <div class="bar-track">
+                <div class="chart-bar"
+                     style="width: 3.40%">
+                </div>
+            </div>
+
+            <span>7,07</span>
+        </div>
+
+    </div>
+
+    <p class="chart-caption">
+        Vrijednost funkcije gubitka prije i nakon
+        20 iteracija ALS algoritma.
+    </p>
+
+    <p>
+        Smanjenje funkcije gubitka pokazuje da je
+        algoritam pronašao faktore koji bolje
+        aproksimiraju zadane preferencije prema
+        definiranoj funkciji cilja. To, međutim,
+        ne jamči da su dobivene preporuke bolje
+        od preporuka ostalih algoritama.
+    </p>
+
+
+    <h3>8.4. Usporedba dobivenih preporuka</h3>
+
+    <p>
+        Pokretanjem svih triju algoritama nad istim
+        skupom podataka dobili smo sljedeće preporuke
+        za Anu. Uz svaku pjesmu navedena je i
+        pripadajuća ocjena.
+    </p>
+
+    <table class="matrix-table">
+        <caption>Usporedba preporuka za Anu</caption>
+
+        <thead>
+            <tr>
+                <th>Rang</th>
+                <th>Na temelju sadržaja</th>
+                <th>Suradničko filtriranje</th>
+                <th>Faktorizacija matrica</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            <tr>
+                <td>1.</td>
+                <td>G (0,9761)</td>
+                <td>G (5,4465)</td>
+                <td>G (0,4962)</td>
+            </tr>
+
+            <tr>
+                <td>2.</td>
+                <td>H (0,9300)</td>
+                <td>H (4,2080)</td>
+                <td>H (0,4332)</td>
+            </tr>
+
+            <tr>
+                <td>3.</td>
+                <td>I (0,8832)</td>
+                <td>D (2,5082)</td>
+                <td>D (0,0113)</td>
+            </tr>
+
+            <tr>
+                <td>4.</td>
+                <td>D (0,7520)</td>
+                <td>I (2,1618)</td>
+                <td>I (−0,0027)</td>
+            </tr>
+
+            <tr>
+                <td>5.</td>
+                <td>F (0,2934)</td>
+                <td>C (0,0000)</td>
+                <td>J (−0,0592)</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <p>
+        Zanimljivo je da sva tri algoritma na prva
+        dva mjesta preporučuju pjesme G i H, iako
+        do tih preporuka dolaze na različite načine.
+        Prvi algoritam prepoznaje sličnost njihovih
+        značajki s Aninim korisničkim profilom,
+        drugi koristi navike slušanja sličnih
+        korisnika, dok treći otkriva povezanosti
+        pomoću skrivenih čimbenika.
+    </p>
+
+    <p>
+        Razlike se pojavljuju na nižim mjestima
+        rangiranih lista. Pritom dobivene ocjene
+        ne možemo izravno međusobno uspoređivati
+        jer nemaju jednako matematičko značenje.
+        Također, nulte i negativne ocjene pri dnu
+        liste upućuju na ograničenu potporu za
+        takve preporuke. Algoritmi ih ipak vraćaju
+        jer smo zatražili pet najbolje rangiranih
+        pjesama.
+    </p>
+
+    <p>
+        Budući da smo koristili umjetno konstruiran
+        skup podataka i nismo proveli zasebno
+        vrednovanje kvalitete preporuka, na temelju
+        ovog primjera ne možemo zaključiti koji je
+        algoritam uspješniji. Cilj implementacije
+        bio je demonstrirati različite načine
+        stvaranja preporuka i povezati matematičke
+        modele s njihovom programskom realizacijom.
+    </p>
+
+</section>
+
+<!-- 9. Ograničenja sustava i moguća poboljšanja -->
+
+<section id="ogranicenja">
+    <h2>9. Ograničenja sustava i moguća poboljšanja</h2>
+
+    <p>
+        Koliko god dobro neki algoritam poznavao naše navike
+        slušanja, vjerojatno nam se neće svidjeti baš svaka
+        pjesma koju nam preporuči. Glazbeni ukus nije nešto
+        što možemo u potpunosti opisati pomoću nekoliko
+        brojeva ili jedne matrice. Na izbor glazbe utječu
+        brojni čimbenici, od prethodnih iskustava do
+        trenutačnog raspoloženja.
+    </p>
+
+    <p>
+        Osim matematičkih i računalnih izazova, pri izgradnji
+        sustava za preporučivanje potrebno je razmotriti
+        i što zapravo očekujemo od dobre preporuke.
+        Želimo li pronaći glazbu sličnu onoj koju već slušamo
+        ili otkriti nešto sasvim novo? Upravo je pronalaženje
+        ravnoteže između tih ciljeva jedan od izazova
+        preporučivanja glazbe.
+    </p>
+
+
+    <h3>9.1. Problem hladnog početka i nedostatak podataka</h3>
+
+    <p>
+        Zamislimo korisnika koji je tek počeo koristiti
+        neku glazbenu platformu. Budući da još nema
+        povijest slušanja, sustav ne zna kakvu glazbu
+        korisnik voli. U našoj matrici korisnik–pjesma
+        takav bi korisnik bio predstavljen retkom
+        čiji su svi elementi jednaki nuli:
+    </p>
+
+    \[
+        \mathbf{r}_i=(0,0,\ldots,0).
+    \]
+
+    <p>
+        Kosinusna sličnost između tog korisnika i ostalih
+        korisnika nije definirana jer je
+        \(\|\mathbf{r}_i\|_2=0\).
+        Sličan problem nastaje kada se u sustav doda nova
+        pjesma za koju još ne postoje podaci o slušanju.
+        Njoj odgovara stupac matrice čiji su svi elementi
+        jednaki nuli.
+    </p>
+
+    <p>
+        Riječ je o već spomenutom
+        <strong>problemu hladnog početka</strong>
+        (engl. <i>cold start problem</i>), koji je jedan
+        od važnijih izazova sustava za preporučivanje
+        glazbe <a href="#ref-schedl">[1]</a>.
+    </p>
+
+    <p>Moguća rješenja uključuju:</p>
+
+    <ul>
+        <li>
+            preporučivanje popularnih pjesama novim
+            korisnicima;
+        </li>
+
+        <li>
+            prikupljanje početnih informacija o glazbenom
+            ukusu korisnika, primjerice odabirom omiljenih
+            izvođača ili žanrova;
+        </li>
+
+        <li>
+            preporučivanje novih pjesama na temelju
+            njihovih glazbenih značajki;
+        </li>
+
+        <li>
+            kombiniranje različitih metoda unutar
+            hibridnog sustava.
+        </li>
+    </ul>
+
+    <p>
+        Čak i kada korisnici imaju određenu povijest
+        slušanja, podataka može biti premalo za pouzdano
+        određivanje sličnosti. Taj je problem povezan
+        s rijetkošću matrice korisnik–pjesma.
+    </p>
+
+    <p>
+        Udio elemenata matrice koji su jednaki nuli
+        možemo izraziti kao
+    </p>
+
+    \[
+        \operatorname{sparsity}(R)
+        =
+        1-\frac{\operatorname{nnz}(R)}{mn},
+    \]
+
+    <p>
+        gdje \(\operatorname{nnz}(R)\) označava broj
+        nenultih elemenata matrice \(R\).
+        Što je dobivena vrijednost bliža jedinici,
+        to je manji udio zabilježenih interakcija.
+    </p>
+
+    <p>
+        Faktorizacija matrica može nam pomoći u
+        pronalaženju skrivenih povezanosti u takvim
+        podacima, ali ni ona ne može pouzdano odrediti
+        preferencije korisnika o kojem nemamo nikakvih
+        informacija.
+    </p>
+
+
+    <h3>9.2. Pristranost prema popularnosti</h3>
+
+    <p>
+        Kada neka pjesma postane popularna, veća je
+        vjerojatnost da će se pojaviti među preporukama,
+        što joj može donijeti još više slušanja.
+        S druge strane, manje poznate pjesme imaju
+        manje prilika doći do novih slušatelja.
+    </p>
+
+    <p>
+        Sklonost sustava da češće preporučuje popularne
+        stavke nazivamo
+        <strong>pristranošću prema popularnosti</strong>
+        (engl. <i>popularity bias</i>).
+        Ovaj problem nije ograničen samo na algoritam
+        preporučivanja prema popularnosti, nego se
+        može pojaviti i kod suradničkog filtriranja
+        i faktorizacije matrica.
+    </p>
+
+    <p>
+        Kowald, Schedl i Lex u svojem su istraživanju
+        iz 2020. godine analizirali preporuke glazbenih
+        izvođača na temelju podataka platforme Last.fm.
+        Pokazali su da su promatrani algoritmi bili
+        skloni preporučivanju popularnih izvođača te
+        da su korisnici koji preferiraju manje poznatu
+        glazbu dobivali manje točne preporuke
+        <a href="#ref-kowald">[9]</a>.
+    </p>
+
+    <p>
+        Jedno od mogućih poboljšanja jest prilagoditi
+        konačni poredak preporučenih pjesama tako da
+        uz procijenjenu sklonost korisnika uzimamo
+        u obzir i popularnost pjesme.
+        Na taj način možemo povećati zastupljenost
+        manje poznatih izvođača, a da pritom ne
+        zanemarimo korisnikov glazbeni ukus.
+    </p>
+
+
+    <h3>9.3. Raznolikost preporuka i otkrivanje nove glazbe</h3>
+
+    <p>
+        Pretpostavimo da korisnik uglavnom sluša rock
+        glazbu. Sustav koji mu preporučuje isključivo
+        rock pjesme možda dobro prepoznaje njegov
+        dosadašnji ukus, ali mu istodobno pruža malo
+        prilika za otkrivanje drugih stilova glazbe.
+    </p>
+
+    <p>
+        Zbog toga kvaliteta sustava za preporučivanje
+        ne ovisi samo o točnosti predviđanja.
+        Važne su i druge karakteristike preporuka
+        <a href="#ref-deldjoo">[6]</a>:
+    </p>
+
+    <ul>
+        <li>
+            <strong>Raznolikost</strong>
+            (engl. <i>diversity</i>) – u kojoj se mjeri
+            preporučene pjesme međusobno razlikuju.
+        </li>
+
+        <li>
+            <strong>Novost</strong>
+            (engl. <i>novelty</i>) – u kojoj mjeri
+            preporuke korisniku otkrivaju sadržaj
+            s kojim se prije nije susreo.
+        </li>
+
+        <li>
+            <strong>Serendipitet</strong>
+            (engl. <i>serendipity</i>) – mogućnost
+            pronalaska neočekivane pjesme koja se
+            korisniku ipak svidi.
+        </li>
+    </ul>
+
+    <p>
+        Raznolikost preporuka možemo izraziti i
+        matematički. Neka je
+        \(L=\{j_1,j_2,\ldots,j_k\}\)
+        skup od \(k\) različitih preporučenih pjesama.
+        Jedna od mogućih mjera raznolikosti jest
+        prosječna različitost svih parova pjesama:
+    </p>
+
+    \[
+        D(L)=
+        \frac{2}{k(k-1)}
+        \sum_{a=1}^{k-1}
+        \sum_{b=a+1}^{k}
+        \left(
+            1-\operatorname{sim}
+            (\mathbf{x}_{j_a},\mathbf{x}_{j_b})
+        \right),
+        \qquad k\geq 2.
+    \]
+
+    <p>
+        Ako koristimo kosinusnu sličnost nenultih
+        vektora s nenegativnim komponentama,
+        vrijedi \(D(L)\in[0,1]\).
+        Veće vrijednosti označavaju raznolikiji
+        skup preporučenih pjesama prema odabranim
+        značajkama.
+    </p>
+
+    <p>
+        Ipak, velika raznolikost sama po sebi ne
+        znači da su preporuke dobre. Ako su pjesme
+        međusobno različite, ali nijedna ne odgovara
+        korisnikovu ukusu, sustav nije ispunio svoju
+        svrhu. Potrebno je pronaći ravnotežu između
+        relevantnosti i raznolikosti preporuka.
+    </p>
+
+
+    <h3>9.4. Promjene glazbenog ukusa i kontekst slušanja</h3>
+
+    <p>
+        Glazba koju slušamo tijekom treninga ne mora
+        biti ista kao glazba koju slušamo tijekom
+        učenja ili prije spavanja. Osim toga, izvođači
+        koje smo često slušali prije nekoliko godina
+        možda nam danas više nisu među omiljenima.
+    </p>
+
+    <p>
+        U dosadašnjim algoritmima koristili smo ukupan
+        broj slušanja pjesama, neovisno o tome kada su
+        se ta slušanja dogodila. Takav pristup ne uzima
+        u obzir promjene glazbenog ukusa tijekom vremena.
+    </p>
+
+    <p>
+        Jedno od mogućih poboljšanja jest pridruživanje
+        veće važnosti novijim interakcijama.
+        Primjerice, svakom slušanju koje se dogodilo
+        prije \(\Delta t\) vremenskih jedinica možemo
+        pridružiti težinu
+    </p>
+
+    \[
+        w(\Delta t)=e^{-\gamma\Delta t},
+        \qquad \gamma>0,\quad \Delta t\geq 0.
+    \]
+
+    <p>
+        Parametar \(\gamma\) određuje koliko brzo
+        važnost prethodnih slušanja opada tijekom
+        vremena. Novija slušanja imaju veću težinu,
+        dok starija postupno gube utjecaj na preporuke.
+    </p>
+
+    <p>
+        Osim vremena slušanja, sustav može uzeti u obzir
+        i trenutačnu aktivnost, raspoloženje ili slijed
+        prethodno poslušanih pjesama. Takvi se pristupi
+        nazivaju
+        <strong>preporučivanjem na temelju konteksta</strong>
+        (engl. <i>context-aware recommendation</i>)
+        kada se preporuke prilagođavaju okolnostima
+        slušanja <a href="#ref-schedl">[1]</a>.
+    </p>
+
+    <p>
+        Za razliku od modela u kojima procjenjujemo
+        sklonost korisnika pjesmi pomoću funkcije
+        \(s(i,j)\), kod preporučivanja na temelju
+        konteksta možemo promatrati općenitiju funkciju
+    </p>
+
+    \[
+        s(i,j,c),
+    \]
+
+    <p>
+        gdje \(c\) predstavlja informacije o trenutačnom
+        kontekstu slušanja.
+        Time preporuka više ne ovisi samo o korisniku
+        i pjesmi, nego i o situaciji u kojoj se korisnik
+        nalazi.
+    </p>
+
+
+    <h3>9.5. Napredniji pristupi preporučivanju</h3>
+
+    <p>
+        Algoritmi koje smo obradili predstavljaju
+        klasične pristupe izgradnji sustava za
+        preporučivanje. Uz njih postoje i složeniji
+        modeli koji omogućuju obradu većih količina
+        podataka i učenje složenijih odnosa među
+        korisnicima i pjesmama.
+    </p>
+
+    <p>
+        Jedan je takav pristup primjena neuronskih
+        mreža. Umjesto da unaprijed odaberemo značajke
+        poput tempa i energičnosti, neuronska mreža
+        može iz zvučnog zapisa automatski naučiti
+        reprezentaciju pjesme korisnu za stvaranje
+        preporuka. Takav su pristup istražili van den
+        Oord i suradnici <a href="#ref-oord">[4]</a>.
+    </p>
+
+    <p>
+        Drugi je zanimljiv pristup
+        <strong>sekvencijsko preporučivanje</strong>
+        (engl. <i>sequential recommendation</i>).
+        Kod njega nije važno samo koje je pjesme
+        korisnik slušao, nego i kojim ih je redoslijedom
+        slušao. To je posebno korisno pri automatskom
+        stvaranju i nadopunjavanju popisa pjesama
+        <a href="#ref-deldjoo">[6]</a>.
+    </p>
+
+    <p>
+        Iako složeniji modeli pružaju dodatne mogućnosti,
+        zahtijevaju i pažljiviji odabir podataka, više
+        računalnih resursa te složenije postupke učenja.
+        Njihova složenost ne jamči nužno kvalitetnije
+        preporuke. Zbog toga jednostavniji algoritmi
+        i dalje imaju važnu ulogu, posebno kao polazište
+        za razvoj i vrednovanje naprednijih sustava.
+    </p>
+
+</section>
+
+            <!-- Poglavlja 8–11 dodat ćemo nakon izrade implementacije. -->
+
+
+            <!-- Literatura -->
+
+            <section id="literatura">
+                <h2>12. Literatura</h2>
+
+                <ol class="references">
+
+                    <li id="ref-schedl">
+                        M. Schedl, H. Zamani, C.-W. Chen,
+                        Y. Deldjoo i M. Elahi,
+                        <i>Current Challenges and Visions in Music
+                        Recommender Systems Research</i>,
+                        International Journal of Multimedia Information
+                        Retrieval, 7, str. 95–116, 2018.
+                        <br>
+                        <a href="https://doi.org/10.1007/s13735-018-0154-2"
+                           target="_blank" rel="noopener noreferrer">
+                            Poveznica na rad
+                        </a>
+                    </li>
+
+                    <li id="ref-ringo">
+                        U. Shardanand i P. Maes,
+                        <i>Social Information Filtering: Algorithms
+                        for Automating "Word of Mouth"</i>,
+                        Proceedings of the ACM CHI Conference,
+                        str. 210–217, 1995.
+                        <br>
+                        <a href="https://chi1995.acm.org/proceedings/papers/us_bdy.htm"
+                           target="_blank" rel="noopener noreferrer">
+                            Poveznica na rad
+                        </a>
+                    </li>
+<li id="ref-hu">
+    Y. Hu, Y. Koren i C. Volinsky,
+    <i>Collaborative Filtering for Implicit Feedback Datasets</i>,
+    Proceedings of the IEEE International Conference
+    on Data Mining, str. 263–272, 2008.
+    <br>
+    <a href="https://doi.org/10.1109/ICDM.2008.22"
+       target="_blank" rel="noopener noreferrer">
+        Poveznica na rad
+    </a>
+</li>
+
+<li id="ref-oord">
+    A. van den Oord, S. Dieleman i B. Schrauwen,
+    <i>Deep Content-Based Music Recommendation</i>,
+    Advances in Neural Information Processing Systems,
+    26, 2013.
+    <br>
+    <a href="https://papers.nips.cc/paper_files/paper/2013/hash/b3ba8f1bee1238a2f37603d90b58898d-Abstract.html"
+       target="_blank" rel="noopener noreferrer">
+        Poveznica na rad
+    </a>
+</li>
+
+<li id="ref-popularnost">
+    M. Schedl,
+    <i>Investigating Country-Specific Music Preferences
+    and Music Recommendation Algorithms with the
+    LFM-1b Dataset</i>,
+    International Journal of Multimedia Information
+    Retrieval, 6, str. 71–84, 2017.
+    <br>
+    <a href="https://doi.org/10.1007/s13735-017-0118-y"
+       target="_blank" rel="noopener noreferrer">
+        Poveznica na rad
+    </a>
+</li>
+<li id="ref-deldjoo">
+    Y. Deldjoo, M. Schedl i P. Knees,
+    <i>Content-driven Music Recommendation:
+    Evolution, State of the Art, and Challenges</i>,
+    Computer Science Review, 51, 100618, 2024.
+    <br>
+    <a href="https://doi.org/10.1016/j.cosrev.2024.100618"
+       target="_blank" rel="noopener noreferrer">
+        Poveznica na rad
+    </a>
+</li>
+<li id="ref-sarwar">
+    B. Sarwar, G. Karypis, J. Konstan i J. Riedl,
+    <i>Item-Based Collaborative Filtering Recommendation
+    Algorithms</i>,
+    Proceedings of the 10th International Conference
+    on World Wide Web, str. 285–295, 2001.
+    <br>
+    <a href="https://doi.org/10.1145/371920.372071"
+       target="_blank" rel="noopener noreferrer">
+        Poveznica na rad
+    </a>
+</li>
+<li id="ref-vall">
+    A. Vall, M. Dorfer, H. Eghbal-zadeh,
+    M. Schedl, K. Burjorjee i G. Widmer,
+    <i>Feature-Combination Hybrid Recommender Systems
+    for Automated Music Playlist Continuation</i>,
+    User Modeling and User-Adapted Interaction,
+    29, str. 527–572, 2019.
+    <br>
+    <a href="https://doi.org/10.1007/s11257-018-9215-8"
+       target="_blank" rel="noopener noreferrer">
+        Poveznica na rad
+    </a>
+</li>
+<li id="ref-kowald">
+    D. Kowald, M. Schedl i E. Lex,
+    <i>The Unfairness of Popularity Bias in Music
+    Recommendation: A Reproducibility Study</i>,
+    Advances in Information Retrieval, ECIR 2020,
+    Lecture Notes in Computer Science, 12036,
+    str. 35–42, 2020.
+    <br>
+    <a href="https://doi.org/10.1007/978-3-030-45442-5_5"
+       target="_blank" rel="noopener noreferrer">
+        Poveznica na rad
+    </a>
+</li>
+
+                </ol>
+            </section>
+
+        </main>
+
+    </div>
+
+    <footer>
+        <p>Računarski seminar | PMF-MO</p>
+        <p>Akademska godina 2026./2027.</p>
+    </footer>
+
+</body>
+</html>
